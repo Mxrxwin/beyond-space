@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>BEYOND° — Interactive Atlas of the Universe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='13' fill='black' stroke='white' stroke-width='3'/%3E%3Cellipse cx='18' cy='18' rx='18' ry='4' transform='rotate(-24 18 18)' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/style.css">
+</head><body>
+<canvas id="sky"></canvas><canvas id="world" aria-label="3D atlas"></canvas>
+<div id="ui">
+<header>
+<button id="brand" aria-label="BEYOND°">BEY<svg viewBox="0 0 40 36" fill="none" stroke="currentColor"><circle cx="20" cy="18" r="13.5" stroke-width="4.3"/><g transform="rotate(-23 20 18)"><path d="M7 15C-10 20 9 25 30 20Q46 16 33 15" stroke-width="1.7"/><path d="M6 18Q12 23 32 18" stroke-width="2.7"/></g></svg>ND<sup>°</sup></button>
+<nav><button id="ruler"></button><button id="hyp" aria-pressed="true"></button><button id="sound"></button><button id="cinema"></button><i></i><button id="lang"></button><button id="about"></button></nav>
+</header>
+<div id="history" hidden><button id="back"></button><button id="home"></button></div>
+<div id="measure" hidden></div>
+<section id="end" hidden><div id="endLabel"></div><strong id="billion"></strong><div id="ly"></div><button id="learn"></button></section>
+<footer>
+<div id="meta"><div id="category"></div><button id="name"></button></div>
+<div id="hint"></div>
+<div id="scale"><div id="units"></div><div id="bar"></div></div>
+<div id="player"><button id="play"></button><div id="rail"><div id="ticks"></div><div id="track"></div><div id="markers"></div><input type="range" min="0" max="10000" value="0" id="seek"></div><output id="step"></output></div>
+</footer>
+</div>
+<button id="exit" hidden></button>
+<aside id="drawer" inert><div id="top"><button id="url"></button><button id="close"></button></div><article></article></aside>
+<script type="module" src="./src/main.js"></script>
+</body></html>
