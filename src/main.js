@@ -1,3 +1,4 @@
+import { createSurvey } from './survey.js'
 import { catalog, types } from './catalog.js'
 import { camera, stops, focusSpan, clamp } from './camera.js'
 import { distance, LY, AU } from './orbits.js'
@@ -48,7 +49,8 @@ let p = 0,
   mouse = [-1, -1],
   measure = [],
   saved = 0,
-  zoom = 1
+  zoom = 1,
+  zoomTarget = 1
 let lastPaintTime = performance.now()
 let previous = performance.now(),
   motion = 0,
@@ -60,7 +62,32 @@ let previous = performance.now(),
 let scene = { span: camera(0).span, origin: db.earth.pos }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const tr = (a, b) => (lang ? b : a)
-const isGroup = (id) => ['group', 'shell', 'cmb'].includes(db[id]?.type)
+let survey, pendingSurvey
+function loadSurvey() {
+  if (!pendingSurvey)
+    pendingSurvey = import('./sky-data.js')
+      .then((data) => {
+        survey = createSurvey(
+          data,
+          Object.values(db).filter((o) => o.type === 'star'),
+        )
+        view.useSurvey(survey)
+        if (panel && db[panel]?.type === 'star' && panel !== 'sun') show(panel)
+        return survey
+      })
+      .catch((error) => {
+        console.warn('Additional stars unavailable', error)
+        return null
+      })
+  return pendingSurvey
+}
+function resolveObject(id) {
+  if (!db[id] && survey && id.startsWith('hip-')) {
+    const star = survey.card(id)
+    if (star) db[id] = star
+  }
+  return db[id]
+}
 const pad = (n) => String(n).padStart(2, '0')
 function button(id, a, b, symbol = id, text = false) {
   const el = $(id),
@@ -123,6 +150,14 @@ function show(id) {
     article = drawer.querySelector('article')
   drawer.inert = !id
   if (id) {
+    const current = resolveObject(id)
+    if (current?.type === 'star' && id !== 'sun') {
+      if (!survey) loadSurvey()
+      else if (!current.neighbours) {
+        current.neighbours = survey.nearest(current.pos)
+        current.neighbours.forEach(resolveObject)
+      }
+    }
     article.innerHTML = id === 'about' ? about() : details(db[id], db, lang, icon, hyp)
     const img = article.querySelector('img')
     if (img) img.onerror = () => img.parentElement.remove()
@@ -133,7 +168,7 @@ function show(id) {
 }
 function about() {
   return (
-    '<div class="eyebrow">Beyond Space · 01</div><h1>BEYOND°</h1><p>' +
+    '<div class="eyebrow">Beyond Space · 02</div><h1>BEYOND°</h1><p>' +
     tr(
       'Scroll from Earth to the oldest light we can see. Click a body to visit it. Click the current title for its details.',
       'Прокручивай от Земли к древнейшему доступному свету. Клик по объекту переносит к нему, по названию внизу открывает описание.',
@@ -157,7 +192,7 @@ function about() {
     ) +
     '</p><small>' +
     new Date().toISOString().slice(0, 10) +
-    ' UTC · JPL · NASA · ESA<br>Textures © Solar System Scope, CC BY 4.0<br>CMB © ESA and the Planck Collaboration, CC BY-SA 3.0 IGO</small><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope ↗</a><a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL ↗</a>'
+    ' UTC · JPL · NASA · ESA<br>DSS2 / STScI · CDS HiPS2FITS<br>Star &amp; Messier tables · Wikipedia contributors, CC BY-SA 4.0<br>Textures © Solar System Scope, CC BY 4.0<br>CMB © ESA and the Planck Collaboration, CC BY-SA 3.0 IGO</small><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope ↗</a><a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL ↗</a><a href="https://en.wikipedia.org/wiki/Lists_of_stars_by_constellation" target="_blank" rel="noopener">HIP · Wikipedia ↗</a><a href="https://en.wikipedia.org/wiki/List_of_Messier_objects" target="_blank" rel="noopener">Messier · Wikipedia ↗</a><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0 ↗</a>'
   )
 }
 function transition() {
@@ -193,7 +228,7 @@ function tool(on) {
   controls()
 }
 function visit(id, infoOnly = false) {
-  const o = db[id]
+  const o = resolveObject(id)
   if (!o || (!hyp && id === 'oort')) return
   if (measure.active) {
     if (measure.length === 2) measure.length = 0
@@ -214,7 +249,7 @@ function visit(id, infoOnly = false) {
     }
     stack.push({ focus, panel, zoom })
     focus = id
-    zoom = 1
+    zoom = zoomTarget = 1
   }
   show(id)
   controls()
@@ -235,7 +270,7 @@ function back() {
   let prev = stack.pop()
   transition()
   focus = prev?.focus || null
-  zoom = prev?.zoom || 1
+  zoom = zoomTarget = prev?.zoom || 1
   if (!focus) p = goal = saved
   show(prev?.panel || null)
   controls()
@@ -246,7 +281,7 @@ function home() {
     p = goal = saved
   }
   focus = null
-  zoom = 1
+  zoom = zoomTarget = 1
   stack = []
   show(null)
   controls()
@@ -267,7 +302,15 @@ function scrub(delta) {
     const o = db[focus],
       native = focusSpan(o, db)
     const min = o.d && ['sun', 'jupiter', 'earth'].includes(focus) ? (o.d * 1.42) / native : 0.7
-    zoom = clamp(zoom * Math.exp(delta * 37), min, focus === 'sun' ? 440 : focus === 'earth' ? 80 : 32)
+    const stellar = o.type === 'star' && focus !== 'sun'
+    const max = stellar
+      ? Math.max(1000 * LY, Math.hypot(...o.pos) * 0.8) / native
+      : focus === 'sun'
+        ? 440
+        : focus === 'earth'
+          ? 80
+          : 32
+    zoomTarget = clamp(zoomTarget * Math.exp(delta * (stellar ? 54 : 27)), min, max)
   } else goal = clamp(goal + delta)
 }
 $('world').addEventListener(
@@ -403,9 +446,18 @@ window.onkeydown = (e) => {
     scrub(['ArrowDown', 'ArrowRight'].includes(e.key) ? 0.018 : -0.018)
   }
 }
-function deepLink() {
+async function deepLink() {
   const id = location.hash.slice(1)
-  if (!Object.hasOwn(db, id) && id !== 'about') return
+  if (/^hip-\d+$/.test(id)) {
+    await loadSurvey()
+    if (location.hash.slice(1) !== id) return
+    resolveObject(id)
+  }
+  if (!id) return home()
+  if ((!Object.hasOwn(db, id) && id !== 'about') || (id === 'oort' && !hyp)) return
+  if (measure.active) tool(false)
+  if (film) cinematic(false)
+  if (playing) play(false)
   if (id === 'about') return show(id)
   if (
     id === 'cmb' ||
@@ -417,6 +469,7 @@ function deepLink() {
     id === 'inner' ||
     id === 'kuiper'
   ) {
+    if (focus) home()
     p = goal = id === 'kuiper' ? 0.37 : stops.find((t) => t[2] === id)[0]
     show(id)
   } else visit(id)
@@ -430,6 +483,9 @@ function draw(now) {
     if (goal === 1) play(false)
   }
   const mix = reduce ? 1 : 1 - Math.exp(-dt * 9)
+  if (!pendingSurvey && (p > 0.305 || goal > 0.4)) loadSurvey()
+  zoom *= Math.exp(Math.log(zoomTarget / zoom) * mix)
+  if (Math.abs(zoomTarget - zoom) < 0.0001) zoom = zoomTarget
   p += (goal - p) * mix
   if (Math.abs(goal - p) < 0.000025) p = goal
   const on = panel ? $('drawer').offsetWidth : 0
@@ -441,7 +497,8 @@ function draw(now) {
   const span = focus ? focusSpan(o, db) * zoom : cam.span,
     origin = focus ? o.pos : db.earth.pos
   const a = motion * motion * (3 - 2 * motion)
-  if (now - lastFrame < 31 && !playing && p === goal && shift === on && !motion) return
+  if (now - lastFrame < 31 && !playing && zoom === zoomTarget && p === goal && shift === on && !motion)
+    return
   lastFrame = now
   if (!reduce) clock += Math.min(0.08, (now - lastPaintTime) / 1000)
   lastPaintTime = now
@@ -482,5 +539,6 @@ function draw(now) {
   $('bar').style.width = (value / scene.span) * innerHeight + 'px'
 }
 controls()
-deepLink()
+window.onhashchange = deepLink
+if (location.hash) deepLink()
 requestAnimationFrame(draw)

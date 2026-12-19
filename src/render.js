@@ -1,4 +1,4 @@
-import { background, field, glow, singularity } from './art.js'
+import { background, field, glow, singularity, deepField } from './art.js'
 import { AU, LY } from './orbits.js'
 import { clamp, project, layer } from './camera.js'
 import { createSphere, loadImage } from './sphere.js'
@@ -9,6 +9,10 @@ export function renderer(db) {
   const g = world.getContext('2d'),
     sphere = createSphere(),
     objects = Object.values(db)
+  let survey, labelEdge
+  const surveyHits = []
+  const rich = objects.filter((o) => o.number)
+  const core = objects.filter((o) => !o.number)
   let w,
     h,
     dpr,
@@ -29,10 +33,37 @@ export function renderer(db) {
   }
   paintSky()
   window.addEventListener('resize', paintSky)
-  const hit = (x, y) =>
-    hits.find((b) =>
-      b.r ? Math.hypot(x - b.x, y - b.y) < b.r : x >= b.x && x < b.x + b.w && y > b.y && y < b.y + b.h,
-    )?.id
+  function hit(x, y) {
+    let closest = Infinity,
+      id,
+      extended,
+      area = Infinity
+    for (const b of hits) {
+      if (!b.r) {
+        if (x >= b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return b.id
+        continue
+      }
+      const ds = (x - b.x) ** 2 + (y - b.y) ** 2
+      if (ds >= b.r * b.r) continue
+      if (b.r <= 10 && ds < closest) {
+        closest = ds
+        id = b.id
+      }
+      if (b.r < area) {
+        extended = b.id
+        area = b.r
+      }
+    }
+    if (id) return id
+    for (const b of surveyHits) {
+      const ds = (b.x - x) ** 2 + (b.y - y) ** 2
+      if (ds < 49 && ds < closest) {
+        closest = ds
+        id = b.id
+      }
+    }
+    return id || extended
+  }
   function label(o, x, y, r, lang, fixed = false) {
     const name = o.names[lang],
       active = hover === o.id
@@ -46,10 +77,15 @@ export function renderer(db) {
       [x + 13, y + 25],
       [x - width - 13, y - 45],
     ]
-    for (const [u, v] of choices) {
+    // Prefer a clear placement, then allow a faint point behind the text.
+    const clear = ([u, v]) =>
+      !hits.some(
+        (b) => b.r && b.r <= 10 && b.x > u - 3 && b.x < u + width + 3 && b.y > v - 2 && b.y < v + 24,
+      )
+    for (const [u, v] of [...choices.filter(clear), ...choices]) {
       if (
         u < 12 ||
-        u + width > w - 12 ||
+        u + width > labelEdge - 12 ||
         v < 0.117 * h ||
         v > h - 110 ||
         boxes.some((b) => b.x < u + width + 6 && u < b.x + b.w + 6 && v < b.y + 23 && b.y < v + 23)
@@ -61,6 +97,10 @@ export function renderer(db) {
       g.save()
       g.shadowColor = 'black'
       g.shadowBlur = 4
+      g.lineJoin = 'round'
+      g.lineWidth = 3
+      g.strokeStyle = 'rgba(0,0,0,.67)'
+      g.strokeText(name, u + 6, v + 15)
       g.fillStyle = active ? '#fff' : fixed ? '#d6e0eb' : '#a9b0bc'
       g.fillText(name, u + 6, v + 15)
       g.restore()
@@ -86,7 +126,13 @@ export function renderer(db) {
       return
     }
     if (['galaxy', 'nebula', 'cluster'].includes(o.type)) {
-      g.drawImage(field(o.id), x - r, y - r, r * 2, r * 2)
+      if (o.morph) {
+        g.save()
+        g.translate(x, y)
+        g.rotate(o.number * 2.4)
+        g.drawImage(deepField(o.morph), -r, -r, r * 2, r * 2)
+        g.restore()
+      } else g.drawImage(field(o.id), x - r, y - r, r * 2, r * 2)
       return
     }
     let sun = o.type === 'star',
@@ -135,7 +181,9 @@ export function renderer(db) {
       cx = (w - shift) / 2,
       cy = h * 0.477
     const pos = (v) => project(v, origin, scale, cx, cy)
+    labelEdge = w - shift
     hover = hit(...mouse)
+    surveyHits.length = 0
     hits = []
     boxes = []
     g.clearRect(0, 0, w, h)
@@ -185,7 +233,7 @@ export function renderer(db) {
       db.alpha.children.forEach((id) => show.add(id))
     if (span >= 1 * LY && span < 610 * LY) show.add('alpha')
     if (span > 1 * LY && span < 6e5 * LY) {
-      for (const o of objects)
+      for (const o of core)
         if (
           o.ra &&
           o.type === 'star' &&
@@ -196,7 +244,7 @@ export function renderer(db) {
       for (const id of ['orion', 'crab', 'pleiades']) show.add(id)
     }
     if (span > 8e3 * LY && span < 3e8 * LY) {
-      for (const o of objects)
+      for (const o of core)
         if (o.type === 'galaxy' && span < Math.max(1e7 * LY, Math.hypot(...o.pos) * 28)) show.add(o.id)
       if (span < 180000 * LY) show.add('sgr')
     }
@@ -214,6 +262,28 @@ export function renderer(db) {
 
     if (focus === 'near') show.add('solar')
     if (!focus && span > 3e5 * LY && span < 1.2e7 * LY) show.add('milky')
+    // Exclude distant objects that only overlap this scale in projection.
+    if (span > 60 * LY && span < 1.5e9 * LY) {
+      const centerLY = Math.hypot(...origin) / LY
+      for (const o of rich) {
+        const ly = (o.low + o.high) / 2
+        if (Math.abs(ly - centerLY) > (1.3 * span) / LY || ly * 30 < span / LY) continue
+        if (o.type === 'galaxy' && span > 1.2e8 * LY && !focus) continue
+        show.add(o.id)
+      }
+    }
+    if (focus === 'andromeda' || focus === 'bode') target.children.forEach((id) => show.add(id))
+    // Collapse the catalogue members into the cluster at overview scale.
+    // In a close view keep the individual positions and prioritise member labels.
+    if (span > 3.5e7 * LY && focus !== 'virgo' && !db.virgo.children.includes(focus)) {
+      for (const id of db.virgo.children) show.delete(id)
+    }
+    if (span > 1.2e7 * LY && focus !== 'local' && !db.local.children.includes(focus)) {
+      for (const id of db.local.children) show.delete(id)
+    }
+    if (focus === 'virgo') {
+      for (const id of show) if (id !== focus && !target.children.includes(id)) show.delete(id)
+    }
     const list = [...show].map((id) => db[id])
     g.globalAlpha = 1 - end
     for (const o of list) {
@@ -229,12 +299,36 @@ export function renderer(db) {
       g.stroke()
     }
     let names = []
+    if (
+      survey &&
+      (!focus ||
+        group ||
+        target?.type === 'cluster' ||
+        target?.type === 'nebula' ||
+        target?.type === 'star')
+    ) {
+      survey.visible(span, origin, labelEdge, h, cx, cy, (s, x, y, intensity) => {
+        if (focus === s.id) return
+        const active = hover === s.id || measure.includes(s.id)
+        const size = clamp(3.8 - s.mag * 0.38, 1.3, 4.2)
+        g.globalAlpha = (1 - end) * intensity * (active ? 1 : clamp(1.08 - s.mag * 0.07, 0.42, 1))
+        if (active || s.mag < 2.5) dot(x, y, s.color, size * 0.66, active)
+        else {
+          g.fillStyle = s.color
+          g.fillRect(x - size / 2, y - size / 2, size, size)
+        }
+        surveyHits.push({ id: s.id, x, y })
+        if (!film && (active || (s.mag < 2.15 && intensity > 0.5)))
+          names.push({ o: survey.card(s.id), x, y, r: 3 })
+      })
+      g.globalAlpha = 1 - end
+    }
     list.sort((a, b) => b.d - a.d)
     for (const o of list) {
       let [x, y] = pos(o.pos),
         diam = o.d * scale
       if (o.type === 'group') diam = 0
-      if (o.type === 'cluster' && o.id === focus)
+      if (o.type === 'cluster' && o.id === focus && !o.children)
         diam = Math.max(diam, Math.min(h * 0.56, o.d * 3 * scale))
       if (!o.d && o.id === focus) diam = (o.type === 'quasar' ? 4e12 : 1392700 * 1.85) * scale * 0.49
       if (o.id === focus && o.type === 'black') diam *= 3.57
@@ -251,19 +345,43 @@ export function renderer(db) {
       let mode = layer(diam, primary)
       if (mode === 'hidden') continue
       if (mode === 'point') {
-        r = o.id === 'sun' ? 5 : primary ? 3 : 1.5
+        r = o.id === 'sun' ? 5 : o.number ? 2.3 : primary ? 3 : 1.5
         dot(x, y, o.color, r, hover === o.id || measure.includes(o.id))
+      } else if (o.id === focus && o.type === 'cluster' && o.children) {
+        g.save()
+        g.globalAlpha *= 0.21
+        body(o, x, y, r, time)
+        g.restore()
       } else body(o, x, y, r, time)
       hits.unshift({ x, y, id: o.id, r: Math.max(9, r) })
-      if (!film && r < 0.22 * h && primary) names.push({ o, x, y, r })
+      if (!film && r < 0.22 * h && primary && !(o.id === focus && o.children && o.type === 'cluster'))
+        names.push({ o, x, y, r })
     }
     if (!film) {
-      names.sort(
-        (a, b) =>
-          Number(b.o.type === 'group') - Number(a.o.type === 'group') ||
-          Number(b.o.id === focus) - Number(a.o.id === focus),
+      const priority = ({ o }) =>
+        o.id === hover
+          ? -100
+          : o.id === focus
+            ? -90
+            : measure.includes(o.id)
+              ? -80
+              : target?.children?.includes(o.id)
+                ? -70
+                : o.type === 'group'
+                  ? -60
+                  : !o.hip && !o.number
+                    ? -30
+                    : o.mag
+      names.sort((a, b) => priority(a) - priority(b))
+      const limit = Math.max(
+        9,
+        focus === 'virgo' ? target.children.length : 0,
+        Math.min(28, Math.floor((labelEdge * h) / 50000)),
       )
-      for (const { o, x, y, r } of names) label(o, x, y, r, lang, o.type === 'group')
+      for (const { o, x, y, r } of names) {
+        if (boxes.length >= limit) break
+        label(o, x, y, r, lang, o.type === 'group')
+      }
       if (measure.length) {
         let [x, y] = pos(db[measure[0]].pos),
           [u, v] = measure[1] ? pos(db[measure[1]].pos) : mouse
@@ -279,5 +397,11 @@ export function renderer(db) {
     g.globalAlpha = 1
     world.style.cursor = hit(...mouse) ? 'pointer' : measure.active ? 'crosshair' : 'default'
   }
-  return { hit, paint }
+  return {
+    hit,
+    paint,
+    useSurvey(layer) {
+      survey = layer
+    },
+  }
 }

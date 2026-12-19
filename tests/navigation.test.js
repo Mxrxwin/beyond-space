@@ -10,8 +10,11 @@ test('scroll, focus stack, ruler, language, shortcuts and final panel', async ()
   let frame,
     now = performance.now(),
     url = ''
+  const labels = new Set()
   const brush = new Proxy(
     {
+      clearRect: () => labels.clear(),
+      fillText: (name) => labels.add(name),
       createRadialGradient: () => ({ addColorStop: noop }),
       measureText: (s) => ({ width: s.length * 7 }),
     },
@@ -98,6 +101,34 @@ test('scroll, focus stack, ruler, language, shortcuts and final panel', async ()
   el('ruler').onclick()
   el('name').onclick()
   el('ruler').onclick()
+  el('seek').oninput({ target: { value: 5900 } })
+  run()
+  location.hash = '#hip-30438'
+  await window.onhashchange()
+  run()
+  assert.equal(url, '/#hip-30438')
+  assert.match(el('article').innerHTML, /Canopus/)
+  assert.match(el('article').innerHTML, /Nearby in this catalogue/)
+  visit('hip-30932')
+  run()
+  assert.equal(url, '/#hip-30932')
+  key('Delete')
+  run()
+  assert.equal(url, '/#hip-30438')
+  location.hash = '#messier-57'
+  await window.onhashchange()
+  run()
+  assert.match(el('article').innerHTML, /M57/)
+  assert.match(el('article').innerHTML, /DSS2/)
+  visit('virgo')
+  run()
+  assert.equal([...labels].filter((name) => /^M(essier )?\d+$/.test(name)).length, 16)
+  assert.equal(url, '/#virgo')
+  el('home').onclick()
+  run()
+  assert.equal(el('seek').value, 5900)
+  el('seek').oninput({ target: { value: 3200 } })
+  run()
   el('lang').onclick()
   el('hyp').onclick()
   run()

@@ -1,3 +1,4 @@
+import { messierRows, commonNames } from './messier.js'
 import { orbit, satellite, AU, LY, add, sub, mult, equatorial } from './orbits.js'
 import { nearby } from './nearby.js'
 export const types = {
@@ -395,6 +396,36 @@ export function catalog(date = new Date()) {
   for (const [id, en, ru, type, ra, dec, ly, d, color, extra] of far) {
     put({ id, names: [en, ru], type, ra, dec, pos: equatorial(ra, dec, ly), d: d * LY, color, extra })
   }
+  // Estimate the projected major diameter from the reported angular size.
+  // The midpoint represents a distance range; retain both limits for the card.
+  for (const [number, low, high, ra, dec, mag, arcmin, morph] of messierRows) {
+    const ly = (low + high) / 2
+    const type = ['globular', 'open', 'cloud'].includes(morph)
+      ? 'cluster'
+      : ['planetary', 'nebula'].includes(morph)
+        ? 'nebula'
+        : 'galaxy'
+    const code = 'M' + number
+    const names = commonNames[number]?.map((n) => code + ' · ' + n) || [code, code]
+    const color = type === 'galaxy' ? '#ffdbad' : type === 'nebula' ? '#efa2c6' : '#b2d9ff'
+    put({
+      id: 'messier-' + number,
+      names,
+      type,
+      ra,
+      dec,
+      mag,
+      morph,
+      arcmin,
+      low,
+      high,
+      number,
+      color,
+      pos: equatorial(ra, dec, ly),
+      d: 2 * LY * ly * Math.tan((arcmin * Math.PI) / 21600),
+      wiki: 'Messier ' + number,
+    })
+  }
   function group(id, en, ru, pos, d, children, desc, text, type = 'group') {
     put({ id, names: [en, ru], type, pos, d, color: '#cee2ff', children, note: [desc, text] })
   }
@@ -504,7 +535,13 @@ export function catalog(date = new Date()) {
   db.jupiter.children = ['galilean', ...db.galilean.children]
   db.milky.children = ['sgr', 'solar', 'orion', 'crab', 'pleiades']
   db.m87.children = ['m87star']
-  db.virgo.children = ['m87']
+  const members = (...numbers) => numbers.map((n) => 'messier-' + n)
+  db.milky.children.push(...members(8, 13, 16, 20, 27, 44, 57))
+  db.andromeda.children = members(32, 110)
+  db.local.children.push(...members(32, 110))
+  db.virgo.children = ['m87', ...members(49, 58, 59, 60, 61, 84, 85, 86, 88, 89, 90, 91, 98, 99, 100)]
+  db.bode.children = members(82)
+  db.near.children.push('milky')
   db.pleiades.children = ['alcyone', 'atlas', 'maia', 'electra']
   return db
 }

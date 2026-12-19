@@ -158,3 +158,56 @@ export function singularity(g, x, y, r, quasar, time) {
   disk(true)
   g.restore()
 }
+
+// One cached illustration per morphology. Position, angular size and distance
+// come from the individual record. This is not the photograph in the drawer.
+const thumbnails = new Map()
+export function deepField(morph) {
+  if (thumbnails.has(morph)) return thumbnails.get(morph)
+  const c = document.createElement('canvas')
+  c.width = c.height = 640
+  const g = c.getContext('2d'),
+    rng = random(319 + morph.charCodeAt(0))
+  const noise = () => rng() + rng() + rng() - 1.5
+  g.translate(320, 320)
+  g.globalCompositeOperation = 'lighter'
+  if (morph === 'planetary') {
+    g.scale(1, 0.76)
+    glow(g, 0, 0, 240, '#278daa', 0.56)
+    for (let i = 0; i < 1500; i++) {
+      const a = rng() * Math.PI * 2,
+        r = 173 + noise() * 68
+      glow(g, Math.cos(a) * r, Math.sin(a) * r, 17 + rng() * 14, r > 190 ? '#f15857' : '#36d7b5', 0.13)
+    }
+    glow(g, 0, 0, 7, '#ebffff')
+  } else {
+    const cluster = ['open', 'globular', 'cloud'].includes(morph)
+    const spiral = morph === 'spiral',
+      nebula = morph === 'nebula'
+    const central = morph === 'globular' || morph === 'elliptical'
+    g.scale(1, { lenticular: 0.27, starburst: 0.36, spiral: 0.67, elliptical: 0.78 }[morph] || 1)
+    if ((!cluster && !nebula) || central) glow(g, 0, 0, central ? 210 : 110, '#ffbd7e', 0.7)
+    for (let i = 0; i < (cluster && !central ? 1300 : 18000); i++) {
+      const u = rng() ** (central ? 2.1 : 1.14)
+      const theta = spiral
+        ? (i % 2) * Math.PI + 2.43 * Math.log(0.065 + u) + noise() * 0.6
+        : rng() * Math.PI * 2
+      const x = Math.cos(theta) * u * 285 + noise() * 16,
+        y = Math.sin(theta) * u * 285 + noise() * 16
+      const color = nebula
+        ? x + y > 20
+          ? '#ff8092'
+          : '#6a94ef'
+        : central || (!cluster && u < 0.3)
+          ? '#ffddac'
+          : '#a3ccff'
+      if (nebula && i % 12 === 0) glow(g, x, y, 28, color, 0.022)
+      if (cluster && i % 9 === 0) glow(g, x, y, 6, color, 0.5)
+      g.fillStyle = color + (cluster ? 'bf' : '72')
+      const size = cluster ? 0.65 + 1.6 * rng() : 0.3 + 1.25 * rng()
+      g.fillRect(x, y, size, size)
+    }
+  }
+  thumbnails.set(morph, c)
+  return c
+}
