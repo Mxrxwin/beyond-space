@@ -1,4 +1,6 @@
 import { background, field, glow, singularity, deepField } from './art.js'
+import { createEffects } from './effects.js'
+import { lensExtent } from './optics.js'
 import { AU, LY } from './orbits.js'
 import { clamp, project, layer } from './camera.js'
 import { createSphere, loadImage } from './sphere.js'
@@ -8,6 +10,7 @@ export function renderer(db) {
     world = document.querySelector('#world')
   const g = world.getContext('2d'),
     sphere = createSphere(),
+    effects = createEffects(),
     objects = Object.values(db)
   let survey, labelEdge
   const surveyHits = []
@@ -121,6 +124,14 @@ export function renderer(db) {
     }
   }
   function body(o, x, y, r, time) {
+    const half = o.type === 'star' ? r * 1.55 : r
+    if (r >= 32 && ['star', 'galaxy', 'nebula', 'quasar', 'black'].includes(o.type)) {
+      const frame = effects(o, 2 * half * dpr, time)
+      if (frame) {
+        g.drawImage(frame, x - half, y - half, 2 * half, 2 * half)
+        return
+      }
+    }
     if (o.type === 'black' || o.type === 'quasar') {
       singularity(g, x, y, r, o.type === 'quasar', time)
       return
@@ -195,13 +206,21 @@ export function renderer(db) {
       let [x, y] = pos(db[id].pos)
       if (x + r < 0 || y + r < 0 || x - r > w || y - r > h) return
       g.globalAlpha = opacity
-      g.drawImage(field(id), x - r, y - r, 2 * r, 2 * r)
+      const frame = id === 'web' ? effects(db.web, 2 * r * dpr, time) : null
+      g.drawImage(frame || field(id), x - r, y - r, 2 * r, 2 * r)
       g.globalAlpha = 1
     }
     if (!target || group || target.type === 'shell') {
       cloud('kuiper', 50 * AU * scale, 0.65)
       if (hyp) cloud('oort', 100000 * AU * scale, 0.83)
-      if (span > 6e7 * LY) cloud('web', 0.73 * h, clamp(Math.log10(span / (6e7 * LY))) * 0.89 * (1 - end))
+      if (span > 6e7 * LY) {
+        const progress = clamp((p - 0.83) / 0.135)
+        cloud(
+          'web',
+          (1.48 - 0.77 * progress) * h,
+          clamp(Math.log10(span / (6e7 * LY))) * 0.92 * (1 - end),
+        )
+      }
     }
     if (end > 0) {
       let im = loadImage('cmb'),
@@ -330,8 +349,9 @@ export function renderer(db) {
       if (o.type === 'group') diam = 0
       if (o.type === 'cluster' && o.id === focus && !o.children)
         diam = Math.max(diam, Math.min(h * 0.56, o.d * 3 * scale))
-      if (!o.d && o.id === focus) diam = (o.type === 'quasar' ? 4e12 : 1392700 * 1.85) * scale * 0.49
-      if (o.id === focus && o.type === 'black') diam *= 3.57
+      if (!o.d && o.id === focus)
+        diam = (o.type === 'quasar' ? 4e12 * 0.94 : 1392700 * 1.85 * 0.49) * scale
+      if (o.id === focus && o.type === 'black') diam *= lensExtent
       let r = diam / 2
       if (r > h * 2.5 || x + r < 0 || y + r < 0 || x - r > w || y - r > h) continue
       let primary =

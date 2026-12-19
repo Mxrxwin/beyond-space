@@ -4,7 +4,13 @@ A desktop atlas that follows a continuous change of scale from Earth to the cosm
 
 ## Run
 
-Use Node.js 20+ and run `npm run dev`. Open http://127.0.0.1:4173/. Run `npm test` for catalogue, orbital and scale checks. Run `npm run build` for a deployable static directory and a separate portable `dist/Beyond-Space.html`. Exclude the portable file when deploying the modular version. WebP maps are fetched on demand. NASA thumbnails and DSS2 sky images require network access.
+Use Node.js 20+ and run `npm run dev`. Open http://127.0.0.1:4173/. Run `npm test` for catalogue, orbital and scale checks. Run `npm run build` for a deployable static directory and a separate portable `dist/Beyond-Space.html`. Exclude the portable file when deploying the modular version. WebP maps are fetched on demand. EHT, NASA and DSS2 sky images require network access.
+
+## Rendering in 0.3
+
+Try `#sun`, `#betelgeuse`, `#sgr`, `#m87star`, `#ton`, `#milky`, `#orion`, `#messier-57` and `#web`. The star and disk shaders animate at up to 30 updates per second. The atlas compiles each effect on first use and caches up to six stills. Larger stars have moving granulation and a corona. Galaxies, nebulae and the cosmic web use procedural illustrations. Browsers without WebGL use simpler Canvas drawings. The reduced-motion preference freezes the shader clock.
+
+The black hole model traces light to two intersections with a thin disk around a nonrotating mass. The EHT images in the drawer show actual radio observations. See [model assumptions](SOURCES.md) before interpreting these views.
 
 ## Catalogue in 0.2
 

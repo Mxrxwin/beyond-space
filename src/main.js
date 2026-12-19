@@ -168,7 +168,7 @@ function show(id) {
 }
 function about() {
   return (
-    '<div class="eyebrow">Beyond Space · 02</div><h1>BEYOND°</h1><p>' +
+    '<div class="eyebrow">Beyond Space · 03</div><h1>BEYOND°</h1><p>' +
     tr(
       'Scroll from Earth to the oldest light we can see. Click a body to visit it. Click the current title for its details.',
       'Прокручивай от Земли к древнейшему доступному свету. Клик по объекту переносит к нему, по названию внизу открывает описание.',
@@ -192,7 +192,7 @@ function about() {
     ) +
     '</p><small>' +
     new Date().toISOString().slice(0, 10) +
-    ' UTC · JPL · NASA · ESA<br>DSS2 / STScI · CDS HiPS2FITS<br>Star &amp; Messier tables · Wikipedia contributors, CC BY-SA 4.0<br>Textures © Solar System Scope, CC BY 4.0<br>CMB © ESA and the Planck Collaboration, CC BY-SA 3.0 IGO</small><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope ↗</a><a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL ↗</a><a href="https://en.wikipedia.org/wiki/Lists_of_stars_by_constellation" target="_blank" rel="noopener">HIP · Wikipedia ↗</a><a href="https://en.wikipedia.org/wiki/List_of_Messier_objects" target="_blank" rel="noopener">Messier · Wikipedia ↗</a><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0 ↗</a>'
+    ' UTC · JPL · NASA · ESA<br>DSS2 / STScI · CDS HiPS2FITS<br>Radio images · EHT Collaboration / ESO<br>Star &amp; Messier tables · Wikipedia contributors, CC BY-SA 4.0<br>Textures © Solar System Scope, CC BY 4.0<br>CMB © ESA and the Planck Collaboration, CC BY-SA 3.0 IGO</small><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope ↗</a><a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL ↗</a><a href="https://en.wikipedia.org/wiki/Lists_of_stars_by_constellation" target="_blank" rel="noopener">HIP · Wikipedia ↗</a><a href="https://en.wikipedia.org/wiki/List_of_Messier_objects" target="_blank" rel="noopener">Messier · Wikipedia ↗</a><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0 ↗</a>'
   )
 }
 function transition() {
@@ -528,7 +528,10 @@ function draw(now) {
   }
   $('hint').style.opacity = p < 0.025 && !focus && !playing ? 1 : 0
   $('end').hidden = !!focus || p < 0.986
-  $('meta').hidden = $('scale').hidden = !$('end').hidden
+  $('meta').hidden = !$('end').hidden
+  $('scale').hidden =
+    !$('end').hidden ||
+    !!(focus && !o.d && (o.type === 'quasar' || (o.type === 'star' && scene.span < LY * 0.01)))
   $('rail').style.setProperty('--pos', p * 100 + '%')
   $('seek').value = Math.round(p * 10000)
   let km = (scene.span * 125) / innerHeight,

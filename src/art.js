@@ -1,3 +1,4 @@
+import { lensExtent, shadowRatio } from './optics.js'
 // Seeded particles are illustration layers, never catalogue entries.
 export function random(seed = 17) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -133,7 +134,7 @@ export function singularity(g, x, y, r, quasar, time) {
   function disk(front) {
     for (let i = 0; i < 520; i++) {
       const a = rng() * Math.PI + (front ? 0 : Math.PI) + Math.sin(time * 0.3) * 0.08
-      const f = (rng() ** 2 * 0.78 + 0.27) * r
+      const f = (rng() ** 2 * 0.69 + 0.19) * r
       g.beginPath()
       g.ellipse(0, 0, f, f * 0.17, 0, a, a + rng() * 0.55)
       g.strokeStyle = (i % 4 ? color : '#fff3cd') + '86'
@@ -142,7 +143,7 @@ export function singularity(g, x, y, r, quasar, time) {
     }
   }
   disk(false)
-  const R = r * 0.28
+  const R = (r * shadowRatio) / lensExtent
   glow(g, 0, 0, R * 1.5, color, 0.8)
   g.globalCompositeOperation = 'source-over'
   g.fillStyle = '#000'

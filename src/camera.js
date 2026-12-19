@@ -1,3 +1,4 @@
+import { lensExtent } from './optics.js'
 import { AU, LY, distance } from './orbits.js'
 export const stops = [
   [0, 20700, 'earth'],
@@ -37,7 +38,7 @@ export function focusSpan(o, db) {
   if (o.id === 'sun') return o.d * 2.1
   if (o.id === 'saturn') return o.d * 4.1
   if (o.type === 'quasar') return 4e12
-  if (o.type === 'black') return o.d * 6
+  if (o.type === 'black') return o.d * lensExtent
   return (o.d || 1392700) * (o.type === 'group' ? 1.65 : 1.85)
 }
 export function project(point, origin, scale, x, y) {

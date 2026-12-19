@@ -1,3 +1,4 @@
+import { shadowRatio } from './optics.js'
 import { morphologies } from './messier.js'
 import { types } from './catalog.js'
 import { distance, LY, AU } from './orbits.js'
@@ -40,6 +41,7 @@ const links = {
   web: 'universe/galaxies/',
   galilean: 'jupiter/moons/',
 }
+const ehtImages = { sgr: 'eso2208-eht-mwa', m87star: 'eso1907a' }
 const photo = {
   earth: 'AS17-148-22727',
   moon: 'AS11-44-6550',
@@ -210,6 +212,7 @@ export function details(o, db, l, icon, hyp) {
       o.type === 'black' ? 'Ø без вращения' : o.number ? 'Оценка диаметра' : 'Диаметр',
       length(o.d, l),
     )
+  if (o.type === 'black') row('Shadow Ø (no spin)', 'Ø тени без вращения', length(o.d * shadowRatio, l))
   if (o.a) row('Orbit radius (mean)', 'Радиус орбиты', length(o.a, l))
   if (o.period) row('Orbital period', 'Период обращения', format(o.period, l) + tr(' days', ' сут.'))
   if (id === 'earth' || id === 'sun' || id === 'solar' || id === 'cmb')
@@ -249,24 +252,29 @@ export function details(o, db, l, icon, hyp) {
     .map((k) => '<button data-object="' + k + '">' + db[k].names[l] + icon('arrow') + '</button>')
     .join('')
   const cutout = surveyImage(o)
+  const eht = ehtImages[id]
   const img = photo[id],
     srcImage =
       id === 'cmb'
         ? 'assets/cmb.webp'
         : img
           ? 'https://images-assets.nasa.gov/image/' + img + '/' + img + '~medium.jpg'
-          : cutout
+          : eht
+            ? 'https://cdn.eso.org/images/screen/' + eht + '.jpg'
+            : cutout
   let pic = srcImage
     ? '<figure><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="' +
       name +
       '" src="' +
       ((id === 'cmb' && window.embedded?.cmb) || srcImage) +
       '"><figcaption>' +
-      (cutout
-        ? tr('Sky field · DSS2 / STScI · CDS', 'Участок неба · DSS2 / STScI · CDS')
-        : img
-          ? 'NASA · ' + img
-          : 'ESA / Planck Collaboration · CC BY-SA 3.0 IGO') +
+      (eht
+        ? tr('Radio image · EHT Collaboration / ESO', 'Радиоизображение · EHT Collaboration / ESO')
+        : cutout
+          ? tr('Sky field · DSS2 / STScI · CDS', 'Участок неба · DSS2 / STScI · CDS')
+          : img
+            ? 'NASA · ' + img
+            : 'ESA / Planck Collaboration · CC BY-SA 3.0 IGO') +
       '</figcaption></figure>'
     : ''
   let more =
@@ -286,7 +294,16 @@ export function details(o, db, l, icon, hyp) {
       'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/',
       'Hubble · Messier',
     )
-  if (o.type === 'black') more += link('https://eventhorizontelescope.org/', 'Event Horizon Telescope')
+  if (eht)
+    more +=
+      link(
+        'https://www.eso.org/public/images/' + eht + '/',
+        tr('Original image · EHT / ESO', 'Оригинал · EHT / ESO'),
+      ) +
+      link(
+        'https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/',
+        tr('Light bending · NASA', 'Искривление света · NASA'),
+      )
   if (o.type === 'planet')
     more += link('https://ssd.jpl.nasa.gov/planets/approx_pos.html', 'JPL · ' + tr('Orbits', 'Орбиты'))
   return (
@@ -301,6 +318,14 @@ export function details(o, db, l, icon, hyp) {
     '</p><dl>' +
     rows.join('') +
     '</dl>' +
+    (o.type === 'black'
+      ? '<small>' +
+        tr(
+          'The model assumes no spin. Lensing makes the shadow wider than the horizon. Disk angle and brightness are illustrative.',
+          'В модели чёрная дыра не вращается. Из-за искривления света тень шире горизонта событий. Наклон и яркость диска показаны условно.',
+        ) +
+        '</small>'
+      : '') +
     (o.type === 'moon'
       ? '<small>' +
         tr(

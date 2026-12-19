@@ -1,0 +1,200 @@
+import { noiseTable, lensTable, lensWidth, lensHeight } from './optics.js'
+import {
+  opticsVertex,
+  stellarShader,
+  diskShader,
+  galaxyShader,
+  nebulaShader,
+  webShader,
+} from './radiance.js'
+
+const galaxyViews = {
+  milky: [4, 0.69, -0.25, 5],
+  andromeda: [2, 0.32, -0.39, 9],
+  triangulum: [3, 0.78, 0.44, 7],
+  whirlpool: [2, 0.87, 0.17, 10],
+  bode: [2, 0.52, 0.79, 14],
+  m87: [0, 0.88, -0.33, 6],
+  lmc: [0.5, 0.71, -0.47, 3],
+  smc: [0.5, 0.53, 0.61, 13],
+}
+const clouds = { orion: [0, 0.86, 0.2, 42], crab: [2, 0.76, 0.36, 1], 'messier-57': [1, 0.8, -0.41, 57] }
+const diskViews = {
+  sgr: [0.18, 0.19],
+  m87star: [0.71, -0.37],
+  '3c273': [0.32, 0.36],
+  ton: [0.28, -0.25],
+  j0313: [0.41, -0.65],
+}
+const programs = {
+  star: stellarShader,
+  disk: diskShader,
+  galaxy: galaxyShader,
+  nebula: nebulaShader,
+  web: webShader,
+}
+export function appearance(o) {
+  const id = o.id
+  let seed = 0
+  for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) % 997
+  seed /= 13
+  const tint = [1, 3, 5].map((i) => parseInt(o.color.slice(i, i + 2), 16) / 255)
+  if (o.type === 'star') return { mode: 'star', seed, tint }
+  if (o.type === 'black' || o.type === 'quasar') {
+    const [inclination, angle] = diskViews[id] || [0.2, 0.1]
+    const quasar = Number(o.type === 'quasar')
+    return {
+      mode: 'disk',
+      seed,
+      inclination,
+      angle,
+      quasar,
+      tint: quasar ? tint : id === 'sgr' ? [1, 0.52, 0.19] : [1, 0.63, 0.29],
+    }
+  }
+  if (id === 'web') return { mode: 'web' }
+  if (o.type === 'galaxy' || o.type === 'nebula') {
+    const shape =
+      o.type === 'nebula'
+        ? Number(o.morph === 'planetary')
+        : ({ elliptical: 0, lenticular: 0, starburst: 0.5 }[o.morph] ?? 2)
+    const tilt =
+      { lenticular: 0.28, starburst: 0.35, elliptical: 0.78 }[o.morph] ?? 0.54 + 0.4 * (seed % 1)
+    const vals = galaxyViews[id] || clouds[id] || [shape, tilt, seed, seed]
+    return { mode: o.type, shape: vals[0], inclination: vals[1], angle: vals[2], seed: vals[3] }
+  }
+}
+function link(gl, source) {
+  const program = gl.createProgram()
+  for (const [type, code] of [
+    [gl.VERTEX_SHADER, opticsVertex],
+    [gl.FRAGMENT_SHADER, source],
+  ]) {
+    const shader = gl.createShader(type)
+    gl.shaderSource(shader, code)
+    gl.compileShader(shader)
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+    gl.attachShader(program, shader)
+    gl.deleteShader(shader)
+  }
+  gl.bindAttribLocation(program, 0, 'p')
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
+  const uniforms = {}
+  for (const key of [
+    'grains',
+    'rays',
+    'width',
+    'clockTime',
+    'seed',
+    'tint',
+    'inclination',
+    'angle',
+    'shape',
+    'quasar',
+  ])
+    uniforms[key] = gl.getUniformLocation(program, key)
+  return { program, uniforms }
+}
+function upload(gl, unit, w, h, data) {
+  gl.activeTexture(gl.TEXTURE0 + unit)
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(gl.TEXTURE_2D, axis, unit ? gl.CLAMP_TO_EDGE : gl.REPEAT)
+}
+function pipeline(canvas) {
+  const gl = canvas.getContext('webgl', {
+    alpha: true,
+    antialias: false,
+    premultipliedAlpha: true,
+    depth: false,
+    preserveDrawingBuffer: true,
+  })
+  if (!gl) return null
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  upload(gl, 0, 256, 256, noiseTable())
+  const compiled = new Map()
+  return (params, size, time) => {
+    if (gl.isContextLost()) return
+    const mode = params.mode
+    if (!compiled.has(mode)) {
+      try {
+        if (mode === 'disk') upload(gl, 1, lensWidth, lensHeight, lensTable())
+        compiled.set(mode, link(gl, programs[mode]))
+      } catch (error) {
+        console.warn('Using Canvas fallback for ' + mode, error)
+        compiled.set(mode, null)
+      }
+    }
+    const pass = compiled.get(mode)
+    if (!pass) return
+    const { program, uniforms: u } = pass
+    if (canvas.width !== size || canvas.height !== size) {
+      canvas.width = canvas.height = size
+      gl.viewport(0, 0, size, size)
+    }
+    gl.useProgram(program)
+    gl.uniform1i(u.grains, 0)
+    if (mode === 'disk') gl.uniform1i(u.rays, 1)
+    gl.uniform1f(u.width, size)
+    gl.uniform1f(u.clockTime, time)
+    if (params.tint) gl.uniform3fv(u.tint, params.tint)
+    for (const key of ['seed', 'inclination', 'angle', 'shape', 'quasar'])
+      if (params[key] != null) gl.uniform1f(u[key], params[key])
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    return canvas
+  }
+}
+
+// One lazy GPU surface for live objects. Cache up to six static deep-sky
+// frames, independent of zoom and DPR. No readPixels on the animation path.
+export function createEffects() {
+  let draw, last
+  const staticFrames = new Map()
+  const surface = document.createElement('canvas')
+  surface.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
+    draw = null
+    last = null
+  })
+  surface.addEventListener('webglcontextrestored', () => {
+    draw = undefined
+  })
+  return (o, diameter, time) => {
+    if (staticFrames.has(o.id)) {
+      const cached = staticFrames.get(o.id)
+      staticFrames.delete(o.id)
+      staticFrames.set(o.id, cached)
+      return cached
+    }
+    if (draw === null) return
+    const params = appearance(o)
+    if (!params) return
+    if (draw === undefined) draw = pipeline(surface)
+    if (!draw) return
+    const live = params.mode === 'star' || params.mode === 'disk'
+    const size = live
+      ? Math.min(896, Math.max(128, Math.ceil(diameter / 128) * 128))
+      : params.mode === 'web'
+        ? 1024
+        : 768
+    const tick = live ? Math.floor(time * 30) : 0
+    if (last?.id === o.id && last.size === size && last.tick === tick) return surface
+    const result = draw(params, size, tick / 30)
+    if (!result) return
+    last = { id: o.id, size, tick }
+    if (live) return surface
+    const copy = document.createElement('canvas')
+    copy.width = copy.height = size
+    copy.getContext('2d').drawImage(surface, 0, 0)
+    if (staticFrames.size >= 6) staticFrames.delete(staticFrames.keys().next().value)
+    staticFrames.set(o.id, copy)
+    return copy
+  }
+}

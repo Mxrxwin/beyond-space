@@ -8,6 +8,9 @@ const files = [
   'orbits',
   'messier',
   'catalog',
+  'optics',
+  'radiance',
+  'effects',
   'camera',
   'survey',
   'sphere',
@@ -19,7 +22,7 @@ const files = [
 const js = files
   .map((name) =>
     read('src/' + name + '.js', 'utf8')
-      .replace(/^import .*$/gm, '')
+      .replace(/^import\s*\{[^}]*\}\s*from\s*'[^']+'$/gm, '')
       .replace(/^export /gm, ''),
   )
   .join('\n;\n')
