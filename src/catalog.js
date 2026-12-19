@@ -1,83 +1,510 @@
-import {orbit,satellite,AU,LY,add,sub,mult,equatorial} from './orbits.js'
-import {nearby} from './nearby.js'
-export const types={
- planet:['Planet','Планета'],moon:['Natural satellite','Спутник'],star:['Star','Звезда'],galaxy:['Galaxy','Галактика'],black:['Black hole','Чёрная дыра'],quasar:['Quasar','Квазар'],nebula:['Nebula','Туманность'],group:['System','Система'],cluster:['Cluster','Скопление'],shell:['Hypothesis','Гипотеза'],cmb:['Cosmology','Космология']
+import { orbit, satellite, AU, LY, add, sub, mult, equatorial } from './orbits.js'
+import { nearby } from './nearby.js'
+export const types = {
+  planet: ['Planet', 'Планета'],
+  moon: ['Natural satellite', 'Спутник'],
+  star: ['Star', 'Звезда'],
+  galaxy: ['Galaxy', 'Галактика'],
+  black: ['Black hole', 'Чёрная дыра'],
+  quasar: ['Quasar', 'Квазар'],
+  nebula: ['Nebula', 'Туманность'],
+  group: ['System', 'Система'],
+  cluster: ['Cluster', 'Скопление'],
+  shell: ['Hypothesis', 'Гипотеза'],
+  cmb: ['Cosmology', 'Космология'],
 }
-const planets=[
- ['mercury','Меркурий',4879,'#bcb2a5',87.97,'A slow spin and a short year give Mercury two sunrises in three rotations.','За три оборота вокруг оси на Меркурии дважды восходит Солнце.'],
- ['venus','Венера',12104,'#f5cf95',224.7,'A dense carbon dioxide atmosphere traps heat beneath clouds of sulfuric acid.','Под облаками серной кислоты плотная атмосфера из углекислого газа удерживает тепло.'],
- ['earth','Земля',12742,'#69b7ff',365.26,'Liquid oceans cover about 71% of the surface. Earth is the only world where we have confirmed life.','Океаны покрывают около 71% поверхности. Земля — единственная планета, где нам достоверно известна жизнь.'],
- ['mars','Марс',6779,'#f49162',687,'Iron oxides give Mars its rust colour. Ancient river valleys trace the paths of flowing water.','Оксиды железа придают Марсу рыжий цвет. Древние речные долины сохранили следы потоков воды.'],
- ['jupiter','Юпитер',139820,'#edc590',4332.6,'The largest planet has long-lived storms. Its four largest moons form a small system of their own.','На крупнейшей планете годами бушуют штормы. Четыре крупнейших спутника образуют собственную систему.'],
- ['saturn','Сатурн',116460,'#e5cb9e',10759,'Countless fragments of water ice orbit the planet in a thin, bright ring system.','Вокруг планеты обращаются бесчисленные кусочки льда. Они образуют тонкие яркие кольца.'],
- ['uranus','Уран',50724,'#a9e6e9',30687,'Uranus rotates almost on its side. Each pole can experience 42 years of continuous daylight.','Уран вращается почти на боку. На каждом полюсе день длится около 42 земных лет.'],
- ['neptune','Нептун',49244,'#6c9aff',60190,'Winds on the most distant major planet can exceed 2,000 kilometres per hour.','Ветер на самой далёкой большой планете может разгоняться до 2 000 километров в час.']
+const planets = [
+  [
+    'mercury',
+    'Меркурий',
+    4879,
+    '#bcb2a5',
+    87.97,
+    'A slow spin and a short year give Mercury two sunrises in three rotations.',
+    'За три оборота вокруг оси на Меркурии дважды восходит Солнце.',
+  ],
+  [
+    'venus',
+    'Венера',
+    12104,
+    '#f5cf95',
+    224.7,
+    'A dense carbon dioxide atmosphere traps heat beneath clouds of sulfuric acid.',
+    'Под облаками серной кислоты плотная атмосфера из углекислого газа удерживает тепло.',
+  ],
+  [
+    'earth',
+    'Земля',
+    12742,
+    '#69b7ff',
+    365.26,
+    'Liquid oceans cover about 71% of the surface. Earth is the only world where we have confirmed life.',
+    'Океаны покрывают около 71% поверхности. Земля — единственная планета, где нам достоверно известна жизнь.',
+  ],
+  [
+    'mars',
+    'Марс',
+    6779,
+    '#f49162',
+    687,
+    'Iron oxides give Mars its rust colour. Ancient river valleys trace the paths of flowing water.',
+    'Оксиды железа придают Марсу рыжий цвет. Древние речные долины сохранили следы потоков воды.',
+  ],
+  [
+    'jupiter',
+    'Юпитер',
+    139820,
+    '#edc590',
+    4332.6,
+    'The largest planet has long-lived storms. Its four largest moons form a small system of their own.',
+    'На крупнейшей планете годами бушуют штормы. Четыре крупнейших спутника образуют собственную систему.',
+  ],
+  [
+    'saturn',
+    'Сатурн',
+    116460,
+    '#e5cb9e',
+    10759,
+    'Countless fragments of water ice orbit the planet in a thin, bright ring system.',
+    'Вокруг планеты обращаются бесчисленные кусочки льда. Они образуют тонкие яркие кольца.',
+  ],
+  [
+    'uranus',
+    'Уран',
+    50724,
+    '#a9e6e9',
+    30687,
+    'Uranus rotates almost on its side. Each pole can experience 42 years of continuous daylight.',
+    'Уран вращается почти на боку. На каждом полюсе день длится около 42 земных лет.',
+  ],
+  [
+    'neptune',
+    'Нептун',
+    49244,
+    '#6c9aff',
+    60190,
+    'Winds on the most distant major planet can exceed 2,000 kilometres per hour.',
+    'Ветер на самой далёкой большой планете может разгоняться до 2 000 километров в час.',
+  ],
 ]
-const moons=[
- ['moon','Луна',3475,384400,0,27.322,'#d8d4ce','Tidal locking keeps the same lunar hemisphere facing Earth.','Из-за синхронного вращения Луна всегда обращена одной стороной к Земле.'],
- ['io','Ио',3643,421700,106.07719,1.769138,'#e9ca65','Tidal heating powers hundreds of volcanoes.','Приливный разогрев питает сотни вулканов.'],
- ['europa','Европа',3122,671100,175.73161,3.551181,'#ebdece','A global ocean of salty water probably lies beneath the icy crust.','Под корой льда, вероятно, скрывается океан солёной воды.'],
- ['ganymede','Ганимед',5268,1070400,120.55883,7.154553,'#baab98','The largest moon in the Solar System has its own magnetic field.','Крупнейший спутник Солнечной системы обладает собственным магнитным полем.'],
- ['callisto','Каллисто',4821,1882700,84.44459,16.689018,'#978477','Impact craters record billions of years of collisions.','Кратеры сохранили историю столкновений за миллиарды лет.']
+const moons = [
+  [
+    'moon',
+    'Луна',
+    3475,
+    384400,
+    0,
+    27.322,
+    '#d8d4ce',
+    'Tidal locking keeps the same lunar hemisphere facing Earth.',
+    'Из-за синхронного вращения Луна всегда обращена одной стороной к Земле.',
+  ],
+  [
+    'io',
+    'Ио',
+    3643,
+    421700,
+    106.07719,
+    1.769138,
+    '#e9ca65',
+    'Tidal heating powers hundreds of volcanoes.',
+    'Приливный разогрев питает сотни вулканов.',
+  ],
+  [
+    'europa',
+    'Европа',
+    3122,
+    671100,
+    175.73161,
+    3.551181,
+    '#ebdece',
+    'A global ocean of salty water probably lies beneath the icy crust.',
+    'Под корой льда, вероятно, скрывается океан солёной воды.',
+  ],
+  [
+    'ganymede',
+    'Ганимед',
+    5268,
+    1070400,
+    120.55883,
+    7.154553,
+    '#baab98',
+    'The largest moon in the Solar System has its own magnetic field.',
+    'Крупнейший спутник Солнечной системы обладает собственным магнитным полем.',
+  ],
+  [
+    'callisto',
+    'Каллисто',
+    4821,
+    1882700,
+    84.44459,
+    16.689018,
+    '#978477',
+    'Impact craters record billions of years of collisions.',
+    'Кратеры сохранили историю столкновений за миллиарды лет.',
+  ],
 ]
-const far=[
- ['orion','Orion Nebula','Туманность Ориона','nebula',83.82,-5.39,1344,24,'#ffa9ac','M42'],
- ['crab','Crab Nebula','Крабовидная туманность','nebula',83.633,22.014,6500,11,'#91dafa','M1'],
- ['pleiades','Pleiades','Плеяды','cluster',56.75,24.12,444,17.5,'#9acaff','M45'],
- ['sgr','Sagittarius A*','Стрелец A*','black',266.4168,-29.0078,26670,5.9065*4.3e6/LY,'#ffae56','4.3 × 10⁶ M☉'],
- ['milky','Milky Way','Млечный Путь','galaxy',266.4168,-29.0078,26670,100000,'#f9e0ca','SB'],
- ['lmc','Large Magellanic Cloud','Большое Магелланово Облако','galaxy',80.89,-69.76,163000,14000,'#adc8fa','LMC'],
- ['smc','Small Magellanic Cloud','Малое Магелланово Облако','galaxy',13.18,-72.83,200000,7000,'#cee0ff','SMC'],
- ['andromeda','Andromeda Galaxy','Галактика Андромеды','galaxy',10.685,41.269,2540000,152000,'#ffdcab','M31'],
- ['triangulum','Triangulum Galaxy','Галактика Треугольника','galaxy',23.46,30.66,2730000,61000,'#aecdfa','M33'],
- ['bode',"Bode’s Galaxy",'Галактика Боде','galaxy',148.89,69.065,11800000,90000,'#fde0c1','M81'],
- ['whirlpool','Whirlpool Galaxy','Водоворот','galaxy',202.47,47.195,23000000,76000,'#9ebcfa','M51'],
- ['m87','Messier 87','Мессье 87','galaxy',187.706,12.391,55000000,132000,'#ffe3b3','M87'],
- ['m87star','M87*','M87*','black',187.706,12.391,55000000,5.9065*6.5e9/LY,'#f59246','6.5 × 10⁹ M☉'],
- ['virgo','Virgo Cluster','Скопление Девы','cluster',187.7,12.4,54000000,15000000,'#fff4dd','Virgo'],
- ['coma','Coma Cluster','Скопление Волос Вероники','cluster',194.95,27.98,321000000,20000000,'#fff4db','Abell 1656'],
- ['3c273','3C 273','3C 273','quasar',187.278,2.053,2.25e9,0,'#c1e2ff','z ≈ 0.158'],
- ['ton','TON 618','TON 618','quasar',187.644,31.477,18.2e9,0,'#ffcb80','z ≈ 2.22'],
- ['j0313','J0313−1806','J0313−1806','quasar',48.279,-18.114,29.6e9,0,'#9fc4ff','z ≈ 7.64']
+const far = [
+  ['orion', 'Orion Nebula', 'Туманность Ориона', 'nebula', 83.82, -5.39, 1344, 24, '#ffa9ac', 'M42'],
+  ['crab', 'Crab Nebula', 'Крабовидная туманность', 'nebula', 83.633, 22.014, 6500, 11, '#91dafa', 'M1'],
+  ['pleiades', 'Pleiades', 'Плеяды', 'cluster', 56.75, 24.12, 444, 17.5, '#9acaff', 'M45'],
+  [
+    'sgr',
+    'Sagittarius A*',
+    'Стрелец A*',
+    'black',
+    266.4168,
+    -29.0078,
+    26670,
+    (5.9065 * 4.3e6) / LY,
+    '#ffae56',
+    '4.3 × 10⁶ M☉',
+  ],
+  ['milky', 'Milky Way', 'Млечный Путь', 'galaxy', 266.4168, -29.0078, 26670, 100000, '#f9e0ca', 'SB'],
+  [
+    'lmc',
+    'Large Magellanic Cloud',
+    'Большое Магелланово Облако',
+    'galaxy',
+    80.89,
+    -69.76,
+    163000,
+    14000,
+    '#adc8fa',
+    'LMC',
+  ],
+  [
+    'smc',
+    'Small Magellanic Cloud',
+    'Малое Магелланово Облако',
+    'galaxy',
+    13.18,
+    -72.83,
+    200000,
+    7000,
+    '#cee0ff',
+    'SMC',
+  ],
+  [
+    'andromeda',
+    'Andromeda Galaxy',
+    'Галактика Андромеды',
+    'galaxy',
+    10.685,
+    41.269,
+    2540000,
+    152000,
+    '#ffdcab',
+    'M31',
+  ],
+  [
+    'triangulum',
+    'Triangulum Galaxy',
+    'Галактика Треугольника',
+    'galaxy',
+    23.46,
+    30.66,
+    2730000,
+    61000,
+    '#aecdfa',
+    'M33',
+  ],
+  [
+    'bode',
+    'Bode’s Galaxy',
+    'Галактика Боде',
+    'galaxy',
+    148.89,
+    69.065,
+    11800000,
+    90000,
+    '#fde0c1',
+    'M81',
+  ],
+  [
+    'whirlpool',
+    'Whirlpool Galaxy',
+    'Водоворот',
+    'galaxy',
+    202.47,
+    47.195,
+    23000000,
+    76000,
+    '#9ebcfa',
+    'M51',
+  ],
+  ['m87', 'Messier 87', 'Мессье 87', 'galaxy', 187.706, 12.391, 55000000, 132000, '#ffe3b3', 'M87'],
+  [
+    'm87star',
+    'M87*',
+    'M87*',
+    'black',
+    187.706,
+    12.391,
+    55000000,
+    (5.9065 * 6.5e9) / LY,
+    '#f59246',
+    '6.5 × 10⁹ M☉',
+  ],
+  [
+    'virgo',
+    'Virgo Cluster',
+    'Скопление Девы',
+    'cluster',
+    187.7,
+    12.4,
+    54000000,
+    15000000,
+    '#fff4dd',
+    'Virgo',
+  ],
+  [
+    'coma',
+    'Coma Cluster',
+    'Скопление Волос Вероники',
+    'cluster',
+    194.95,
+    27.98,
+    321000000,
+    20000000,
+    '#fff4db',
+    'Abell 1656',
+  ],
+  ['3c273', '3C 273', '3C 273', 'quasar', 187.278, 2.053, 2.25e9, 0, '#c1e2ff', 'z ≈ 0.158'],
+  ['ton', 'TON 618', 'TON 618', 'quasar', 187.644, 31.477, 18.2e9, 0, '#ffcb80', 'z ≈ 2.22'],
+  ['j0313', 'J0313−1806', 'J0313−1806', 'quasar', 48.279, -18.114, 29.6e9, 0, '#9fc4ff', 'z ≈ 7.64'],
 ]
-export function catalog(date=new Date()){
- const days=date.getTime()/86400000-10957.5
- const db={},put=o=>db[o.id]=o,cap=s=>s[0].toUpperCase()+s.slice(1)
- const sun=[0,0,0]
- put({id:'sun',names:['Sun','Солнце'],type:'star',pos:sun,d:1392700,color:'#ffcb72',texture:'sun',note:['Our star converts hydrogen into helium. Its light takes about eight minutes to reach Earth.','Солнце превращает водород в гелий. Свет от него идёт до Земли около восьми минут.'],extra:'5 772 K'})
- for(const [id,ru,d,color,period,en,txt] of planets){
-  put({id,names:[cap(id),ru],type:'planet',d,color,period,texture:id,note:[en,txt],parent:'sun',...orbit(id,days)})
- }
- for(const [id,ru,d,r,phase,period,color,en,txt] of moons){
-  const parent=id==='moon'?'earth':'jupiter',track=satellite(id,days,r,phase,period)
-  if(id==='moon') db.earth.pos=sub(db.earth.pos,mult(track.pos,.0121506))
-  put({id,names:[cap(id),ru],type:'moon',d,color,period,parent,texture:id==='moon'?id:null,note:[en,txt],...track,pos:add(db[parent].pos,track.pos)})
- }
- const stars=[...nearby,['Vega',25.04,279.235,38.784,'A0V'],['Altair',16.73,297.696,8.868,'A7V'],['Arcturus',36.7,213.915,19.182,'K1III'],['Rigel',860,78.634,-8.202,'B8Ia'],['Betelgeuse',640,88.793,7.407,'M1Ia'],['Polaris',447,37.955,89.264,'F7Ib'],['Aldebaran',65,68.98,16.51,'K5III'],['Deneb',2600,310.358,45.28,'A2Ia'],['Alcyone',440,56.87,24.105,'B7III'],['Atlas',431,57.29,24.05,'B8III'],['Maia',400,56.46,24.37,'B8III'],['Electra',400,56.22,24.11,'B6III']]
- const aliases={'Proxima Centauri':'Проксима Центавра','Alpha Centauri A':'Альфа Центавра A','Alpha Centauri B':'Альфа Центавра B',"Barnard's Star":'Звезда Барнарда',Sirius:'Сириус',Vega:'Вега',Altair:'Альтаир',Arcturus:'Арктур',Rigel:'Ригель',Betelgeuse:'Бетельгейзе',Polaris:'Полярная звезда',Procyon:'Процион',Deneb:'Денеб',Aldebaran:'Альдебаран'}
- for(const [name,ly,ra,dec,spectral] of stars){
-  const color=({B:'#a0c8ff',A:'#d8eaff',F:'#fffbeb',G:'#ffdc98',K:'#ffb974',M:'#ff8e61',L:'#cc6950',T:'#c28274',Y:'#94736b'})[spectral[0]]||'#dddfff'
-  const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')
-  const d=({Sirius:1.71,Vega:2.36,'Proxima Centauri':.154,'Alpha Centauri A':1.22,'Alpha Centauri B':.86,Arcturus:25.4}[name]||0)*1392700
-  put({id,names:[name,aliases[name]||name],pos:equatorial(ra,dec,ly),type:'star',d,extra:spectral,color,ra,dec})
- }
- for(const [id,en,ru,type,ra,dec,ly,d,color,extra] of far){
-  put({id,names:[en,ru],type,ra,dec,pos:equatorial(ra,dec,ly),d:d*LY,color,extra})
- }
- function group(id,en,ru,pos,d,children,desc,text,type='group'){
-  put({id,names:[en,ru],type,pos,d,color:'#cee2ff',children,note:[desc,text]})
- }
- group('solar','The Solar System','Солнечная система',sun,62*AU,['sun',...planets.map(p=>p[0]),'moon','galilean','kuiper'],'The Sun binds eight planets, their moons and countless smaller bodies. The orbit of Neptune spans about 60 AU.','Солнце удерживает восемь планет, их спутники и множество малых тел. Поперечник орбиты Нептуна составляет около 60 а.е.')
- group('inner','Inner planets','Внутренние планеты',sun,3.5*AU,['mercury','venus','earth','mars'],'Four rocky worlds orbit inside the asteroid belt.','Внутри пояса астероидов расположены четыре каменистые планеты.')
- group('galilean','Galilean moons','Галилеевы спутники',db.jupiter.pos,4.1e6,['io','europa','ganymede','callisto'],'Galileo observed these four moons in 1610.','Галилей наблюдал эти четыре спутника в 1610 году.')
- group('kuiper','Kuiper Belt','Пояс Койпера',sun,100*AU,[],'A disk of icy bodies extends roughly from 30 to 50 AU. The dots show the belt’s extent.','Ледяные тела распределены в диске примерно от 30 до 50 а.е. Точки показывают границы пояса.')
- group('oort','Oort Cloud','Облако Оорта',sun,200000*AU,[],'Jan Oort proposed a distant reservoir of long-period comets. Its extent and shape remain uncertain.','Ян Оорт предположил существование далёкого источника долгопериодических комет. Размер и форма облака неизвестны.','shell')
- group('alpha','Alpha Centauri','Альфа Центавра',db['alpha-centauri-a'].pos,.30*LY,['proxima-centauri','alpha-centauri-a','alpha-centauri-b'],'A close binary and its distant companion Proxima form the nearest star system to the Sun.','Двойная звезда и далёкая от неё Проксима образуют ближайшую к Солнцу звёздную систему.')
- group('near','Stellar neighbourhood','Ближайшие звёзды',sun,42*LY,['alpha','sirius','barnard-s-star','procyon','vega'],'Explore a selection of nearby stars and brown dwarfs. Their colours approximate spectral classes.','Здесь показана часть ближайших звёзд и коричневых карликов. Цвет соответствует спектральному классу.')
- group('local','Local Group','Местная группа',mult(db.andromeda.pos,.45),9e6*LY,['milky','andromeda','triangulum','lmc','smc'],'Gravity holds the Milky Way, Andromeda, Triangulum and dozens of smaller galaxies together.','Гравитация связывает Млечный Путь, Андромеду, галактику Треугольника и десятки малых галактик.')
- group('web','Cosmic web','Космическая паутина',sun,2e9*LY,['virgo','coma','3c273','ton','j0313'],'Galaxies trace filaments around enormous voids. The filaments here are illustrative. Named objects use astronomical coordinates.','Галактики образуют нити вокруг огромных пустот. Нити показаны условно. Подписанные объекты размещены по астрономическим координатам.')
- group('cmb','Observable universe','Наблюдаемая Вселенная',sun,93e9*LY,[],'The cosmic microwave background is light released about 380,000 years after the Big Bang. It reaches us from every direction. Expansion explains how the observable diameter can be about 93 billion light-years after 13.8 billion years. The last scattering surface lies inside the particle horizon.','Реликтовое излучение приходит со всех сторон. Этот свет освободился примерно через 380 тысяч лет после Большого взрыва. За 13,8 млрд лет пространство расширилось, поэтому диаметр наблюдаемой области сегодня около 93 млрд световых лет. Поверхность последнего рассеяния лежит внутри горизонта частиц.','cmb')
- db.earth.children=['moon'];db.jupiter.children=['galilean',...db.galilean.children]
- db.milky.children=['sgr','solar','orion','crab','pleiades'];db.m87.children=['m87star'];db.virgo.children=['m87'];db.pleiades.children=['alcyone','atlas','maia','electra']
- return db
+export function catalog(date = new Date()) {
+  const days = date.getTime() / 86400000 - 10957.5
+  const db = {},
+    put = (o) => (db[o.id] = o),
+    cap = (s) => s[0].toUpperCase() + s.slice(1)
+  const sun = [0, 0, 0]
+  put({
+    id: 'sun',
+    names: ['Sun', 'Солнце'],
+    type: 'star',
+    pos: sun,
+    d: 1392700,
+    color: '#ffcb72',
+    texture: 'sun',
+    note: [
+      'Our star converts hydrogen into helium. Its light takes about eight minutes to reach Earth.',
+      'Солнце превращает водород в гелий. Свет от него идёт до Земли около восьми минут.',
+    ],
+    extra: '5 772 K',
+  })
+  for (const [id, ru, d, color, period, en, txt] of planets) {
+    put({
+      id,
+      names: [cap(id), ru],
+      type: 'planet',
+      d,
+      color,
+      period,
+      texture: id,
+      note: [en, txt],
+      parent: 'sun',
+      ...orbit(id, days),
+    })
+  }
+  for (const [id, ru, d, r, phase, period, color, en, txt] of moons) {
+    const parent = id === 'moon' ? 'earth' : 'jupiter',
+      track = satellite(id, days, r, phase, period)
+    if (id === 'moon') db.earth.pos = sub(db.earth.pos, mult(track.pos, 0.0121506))
+    put({
+      id,
+      names: [cap(id), ru],
+      type: 'moon',
+      d,
+      color,
+      period,
+      parent,
+      texture: id === 'moon' ? id : null,
+      note: [en, txt],
+      ...track,
+      pos: add(db[parent].pos, track.pos),
+    })
+  }
+  const stars = [
+    ...nearby,
+    ['Vega', 25.04, 279.235, 38.784, 'A0V'],
+    ['Altair', 16.73, 297.696, 8.868, 'A7V'],
+    ['Arcturus', 36.7, 213.915, 19.182, 'K1III'],
+    ['Rigel', 860, 78.634, -8.202, 'B8Ia'],
+    ['Betelgeuse', 640, 88.793, 7.407, 'M1Ia'],
+    ['Polaris', 447, 37.955, 89.264, 'F7Ib'],
+    ['Aldebaran', 65, 68.98, 16.51, 'K5III'],
+    ['Deneb', 2600, 310.358, 45.28, 'A2Ia'],
+    ['Alcyone', 440, 56.87, 24.105, 'B7III'],
+    ['Atlas', 431, 57.29, 24.05, 'B8III'],
+    ['Maia', 400, 56.46, 24.37, 'B8III'],
+    ['Electra', 400, 56.22, 24.11, 'B6III'],
+  ]
+  const aliases = {
+    'Proxima Centauri': 'Проксима Центавра',
+    'Alpha Centauri A': 'Альфа Центавра A',
+    'Alpha Centauri B': 'Альфа Центавра B',
+    "Barnard's Star": 'Звезда Барнарда',
+    Sirius: 'Сириус',
+    Vega: 'Вега',
+    Altair: 'Альтаир',
+    Arcturus: 'Арктур',
+    Rigel: 'Ригель',
+    Betelgeuse: 'Бетельгейзе',
+    Polaris: 'Полярная звезда',
+    Procyon: 'Процион',
+    Deneb: 'Денеб',
+    Aldebaran: 'Альдебаран',
+  }
+  for (const [name, ly, ra, dec, spectral] of stars) {
+    const color =
+      {
+        B: '#a0c8ff',
+        A: '#d8eaff',
+        F: '#fffbeb',
+        G: '#ffdc98',
+        K: '#ffb974',
+        M: '#ff8e61',
+        L: '#cc6950',
+        T: '#c28274',
+        Y: '#94736b',
+      }[spectral[0]] || '#dddfff'
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const d =
+      ({
+        Sirius: 1.71,
+        Vega: 2.36,
+        'Proxima Centauri': 0.154,
+        'Alpha Centauri A': 1.22,
+        'Alpha Centauri B': 0.86,
+        Arcturus: 25.4,
+      }[name] || 0) * 1392700
+    put({
+      id,
+      names: [name, aliases[name] || name],
+      pos: equatorial(ra, dec, ly),
+      type: 'star',
+      d,
+      extra: spectral,
+      color,
+      ra,
+      dec,
+    })
+  }
+  for (const [id, en, ru, type, ra, dec, ly, d, color, extra] of far) {
+    put({ id, names: [en, ru], type, ra, dec, pos: equatorial(ra, dec, ly), d: d * LY, color, extra })
+  }
+  function group(id, en, ru, pos, d, children, desc, text, type = 'group') {
+    put({ id, names: [en, ru], type, pos, d, color: '#cee2ff', children, note: [desc, text] })
+  }
+  group(
+    'solar',
+    'The Solar System',
+    'Солнечная система',
+    sun,
+    62 * AU,
+    ['sun', ...planets.map((p) => p[0]), 'moon', 'galilean', 'kuiper'],
+    'The Sun binds eight planets, their moons and countless smaller bodies. The orbit of Neptune spans about 60 AU.',
+    'Солнце удерживает восемь планет, их спутники и множество малых тел. Поперечник орбиты Нептуна составляет около 60 а.е.',
+  )
+  group(
+    'inner',
+    'Inner planets',
+    'Внутренние планеты',
+    sun,
+    3.5 * AU,
+    ['mercury', 'venus', 'earth', 'mars'],
+    'Four rocky worlds orbit inside the asteroid belt.',
+    'Внутри пояса астероидов расположены четыре каменистые планеты.',
+  )
+  group(
+    'galilean',
+    'Galilean moons',
+    'Галилеевы спутники',
+    db.jupiter.pos,
+    4.1e6,
+    ['io', 'europa', 'ganymede', 'callisto'],
+    'Galileo observed these four moons in 1610.',
+    'Галилей наблюдал эти четыре спутника в 1610 году.',
+  )
+  group(
+    'kuiper',
+    'Kuiper Belt',
+    'Пояс Койпера',
+    sun,
+    100 * AU,
+    [],
+    'A disk of icy bodies extends roughly from 30 to 50 AU. The dots show the belt’s extent.',
+    'Ледяные тела распределены в диске примерно от 30 до 50 а.е. Точки показывают границы пояса.',
+  )
+  group(
+    'oort',
+    'Oort Cloud',
+    'Облако Оорта',
+    sun,
+    200000 * AU,
+    [],
+    'Jan Oort proposed a distant reservoir of long-period comets. Its extent and shape remain uncertain.',
+    'Ян Оорт предположил существование далёкого источника долгопериодических комет. Размер и форма облака неизвестны.',
+    'shell',
+  )
+  group(
+    'alpha',
+    'Alpha Centauri',
+    'Альфа Центавра',
+    db['alpha-centauri-a'].pos,
+    0.3 * LY,
+    ['proxima-centauri', 'alpha-centauri-a', 'alpha-centauri-b'],
+    'A close binary and its distant companion Proxima form the nearest star system to the Sun.',
+    'Двойная звезда и далёкая от неё Проксима образуют ближайшую к Солнцу звёздную систему.',
+  )
+  group(
+    'near',
+    'Stellar neighbourhood',
+    'Ближайшие звёзды',
+    sun,
+    42 * LY,
+    ['alpha', 'sirius', 'barnard-s-star', 'procyon', 'vega'],
+    'Explore a selection of nearby stars and brown dwarfs. Their colours approximate spectral classes.',
+    'Здесь показана часть ближайших звёзд и коричневых карликов. Цвет соответствует спектральному классу.',
+  )
+  group(
+    'local',
+    'Local Group',
+    'Местная группа',
+    mult(db.andromeda.pos, 0.45),
+    9e6 * LY,
+    ['milky', 'andromeda', 'triangulum', 'lmc', 'smc'],
+    'Gravity holds the Milky Way, Andromeda, Triangulum and dozens of smaller galaxies together.',
+    'Гравитация связывает Млечный Путь, Андромеду, галактику Треугольника и десятки малых галактик.',
+  )
+  group(
+    'web',
+    'Cosmic web',
+    'Космическая паутина',
+    sun,
+    2e9 * LY,
+    ['virgo', 'coma', '3c273', 'ton', 'j0313'],
+    'Galaxies trace filaments around enormous voids. The filaments here are illustrative. Named objects use astronomical coordinates.',
+    'Галактики образуют нити вокруг огромных пустот. Нити показаны условно. Подписанные объекты размещены по астрономическим координатам.',
+  )
+  group(
+    'cmb',
+    'Observable universe',
+    'Наблюдаемая Вселенная',
+    sun,
+    93e9 * LY,
+    [],
+    'The cosmic microwave background is light released about 380,000 years after the Big Bang. It reaches us from every direction. Expansion explains how the observable diameter can be about 93 billion light-years after 13.8 billion years. The last scattering surface lies inside the particle horizon.',
+    'Реликтовое излучение приходит со всех сторон. Этот свет освободился примерно через 380 тысяч лет после Большого взрыва. За 13,8 млрд лет пространство расширилось, поэтому диаметр наблюдаемой области сегодня около 93 млрд световых лет. Поверхность последнего рассеяния лежит внутри горизонта частиц.',
+    'cmb',
+  )
+  db.earth.children = ['moon']
+  db.jupiter.children = ['galilean', ...db.galilean.children]
+  db.milky.children = ['sgr', 'solar', 'orion', 'crab', 'pleiades']
+  db.m87.children = ['m87star']
+  db.virgo.children = ['m87']
+  db.pleiades.children = ['alcyone', 'atlas', 'maia', 'electra']
+  return db
 }
