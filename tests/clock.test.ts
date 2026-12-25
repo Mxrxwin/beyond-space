@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { catalog } from '../src/atlas/catalog.js'
 import { createOrbitClock, defaultRateIndex, orbitalRates } from '../src/atlas/clock.js'
 import { add, distance, kepler, mult, sub } from '../src/atlas/orbits.js'
-import { elapsedTime, rateText } from '../src/ui/OrbitClock.js'
+import { rateText } from '../src/ui/OrbitClock.js'
 
 const date = new Date('2026-12-26T00:00:00Z')
 test('the model clock restores all centres exactly and keeps orbit samples across seeks', () => {
@@ -62,13 +62,23 @@ test('Triton advances in the opposite direction to Proteus and completes a full 
     assert.ok(distance(start, relative()) < 0.00001)
   }
 })
-test('the global speed scale includes the six-hour default and keeps negative time precise', () => {
+test('the global clock offers exactly five rates with the six-hour default', () => {
+  assert.deepEqual(orbitalRates, [3 / 24, 6 / 24, 1, 7, 30])
   assert.equal(orbitalRates[defaultRateIndex], 0.25)
-  assert.equal(rateText(orbitalRates[defaultRateIndex], 0), '6h/s')
-  assert.equal(rateText(orbitalRates[defaultRateIndex], 1), '6ч/с')
-  assert.ok(orbitalRates.every((v, i) => v > 0 && (!i || v > orbitalRates[i - 1])))
-  assert.equal(new Set(orbitalRates.map((v) => rateText(v, 0))).size, orbitalRates.length)
-  assert.equal(elapsedTime(-1.25, 1), '−1 д 06:00')
-  assert.equal(elapsedTime(1 / 24, 0), '+0 d 01:00')
-  assert.equal(elapsedTime(0.999999, 1), '+1 д 00:00')
+  assert.deepEqual(
+    orbitalRates.map((rate) => rateText(rate, 0)),
+    ['3h/s', '6h/s', '1d/s', '7d/s', '30d/s'],
+  )
+  assert.deepEqual(
+    orbitalRates.map((rate) => rateText(rate, 1)),
+    ['3ч/с', '6ч/с', '1д/с', '7д/с', '30д/с'],
+  )
+  assert.deepEqual(
+    orbitalRates.map((rate) => rateText(rate, 0, true)),
+    ['3 hours', '6 hours', '1 day', '7 days', '30 days'],
+  )
+  assert.deepEqual(
+    orbitalRates.map((rate) => rateText(rate, 1, true)),
+    ['3 часа', '6 часов', '1 день', '7 дней', '30 дней'],
+  )
 })

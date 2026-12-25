@@ -4,51 +4,209 @@ import type { Journey, Snapshot } from '../atlas/journey.js'
 import type { Language } from '../atlas/types.js'
 import { Icon } from './Icon.js'
 
-export function elapsedTime(days: number, l: Language) {
-  const minutes = Math.round(Math.abs(days) * 1440)
-  const pad = (n: number) => String(n).padStart(2, '0')
+export function rateText(days: number, lang: Language, full = false) {
+  const amount = days < 1 ? days * 24 : days
+  if (!full) return amount + (days < 1 ? (lang ? 'ч/с' : 'h/s') : lang ? 'д/с' : 'd/s')
+  if (days < 1) return amount + (lang ? (amount === 3 ? ' часа' : ' часов') : ' hours')
+  if (days === 1) return lang ? '1 день' : '1 day'
+  return amount + (lang ? ' дней' : ' days')
+}
+
+const rowHeight = 44
+const limit = (position: number) => Math.max(0, Math.min(orbitalRates.length - 1, position))
+type Drag = {
+  id: number
+  start: number
+  y: number
+  time: number
+  velocity: number
+  origin: number
+  tap?: string
+  moved: boolean
+}
+
+type Props = { state: Snapshot; journey: Journey }
+
+function SpeedWheel({ state, journey, open, close }: Props & { open: boolean; close: () => void }) {
+  const { rateIndex, lang } = state
+  const list = useRef<HTMLDivElement>(null)
+  const drag = useRef<Drag | null>(null)
+  const wheel = useRef({ time: -Infinity, delta: 0 })
+  const [position, setPosition] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    if (open) list.current?.focus({ preventScroll: true })
+    else {
+      drag.current = null
+      wheel.current = { time: -Infinity, delta: 0 }
+      setPosition(null)
+    }
+  }, [open])
+
+  function cancelDrag() {
+    drag.current = null
+    setPosition(null)
+  }
+
+  function select(value: number, touch = false) {
+    const index = Math.round(limit(value))
+    if (index === journey.rateIndex) return
+    journey.setRate(index)
+    if (touch) window.navigator.vibrate?.(8)
+  }
+
   return (
-    (minutes === 0 ? '' : days < 0 ? '−' : '+') +
-    Math.floor(minutes / 1440) +
-    (l ? ' д ' : ' d ') +
-    pad(Math.floor(minutes / 60) % 24) +
-    ':' +
-    pad(minutes % 60)
+    <div
+      id="orbit-menu"
+      inert={!open}
+      aria-hidden={!open}
+      onWheel={(e) => {
+        if (!open || drag.current || e.ctrlKey || !e.deltaY) return
+        const input = wheel.current
+        if (e.timeStamp - input.time > 150 || input.delta * e.deltaY < 0) input.delta = 0
+        input.time = e.timeStamp
+        input.delta += e.deltaY * (e.deltaMode === 0 ? 1 : rowHeight)
+        if (Math.abs(input.delta) >= rowHeight / 2) {
+          select(journey.rateIndex + Math.sign(input.delta))
+          input.delta = 0
+        }
+      }}
+    >
+      <div className="orbit-heading" aria-hidden="true">
+        {lang ? 'За секунду' : 'Per second'}
+      </div>
+      <div className="orbit-dial">
+        <div
+          id="orbit-wheel"
+          ref={list}
+          role="listbox"
+          tabIndex={0}
+          aria-label={lang ? 'Модельное время за секунду' : 'Model time per second'}
+          aria-activedescendant={'rate-' + rateIndex}
+          data-dragging={position !== null}
+          onKeyDown={(e) => {
+            const i = journey.rateIndex
+            const keys: Record<string, number> = {
+              ArrowUp: i - 1,
+              ArrowDown: i + 1,
+              ArrowLeft: i - 1,
+              ArrowRight: i + 1,
+              Home: 0,
+              End: orbitalRates.length - 1,
+            }
+            if (Object.hasOwn(keys, e.key)) {
+              e.preventDefault()
+              select(keys[e.key])
+            } else if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              close()
+            }
+          }}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || drag.current) return
+            const y = e.clientY
+            const tap = (e.target as HTMLElement).closest<HTMLElement>('[data-rate]')?.dataset.rate
+            drag.current = {
+              id: e.pointerId,
+              start: y,
+              y,
+              time: e.timeStamp,
+              velocity: 0,
+              origin: journey.rateIndex,
+              tap,
+              moved: false,
+            }
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current
+            if (!d || d.id !== e.pointerId) return
+            if (!d.moved && Math.abs(d.start - e.clientY) < 5) return
+            d.moved = true
+            const dt = Math.max(8, e.timeStamp - d.time)
+            d.velocity = (d.y - e.clientY) / dt
+            d.y = e.clientY
+            d.time = e.timeStamp
+            const value = limit(d.origin + (d.start - d.y) / rowHeight)
+            setPosition(value)
+            select(value, e.pointerType === 'touch')
+          }}
+          onPointerUp={(e) => {
+            const d = drag.current
+            if (!d || d.id !== e.pointerId) return
+            drag.current = null
+            if (d.moved) {
+              // A short flick carries the wheel at most one extra detent.
+              const coast =
+                e.pointerType === 'touch' &&
+                e.timeStamp - d.time < 65 &&
+                Math.abs(d.velocity) > 0.45 &&
+                !matchMedia('(prefers-reduced-motion: reduce)').matches
+                  ? Math.max(-1, Math.min(1, d.velocity * 0.8))
+                  : 0
+              select(d.origin + (d.start - d.y) / rowHeight + coast, e.pointerType === 'touch')
+            } else if (d.tap !== undefined) select(Number(d.tap), e.pointerType === 'touch')
+            setPosition(null)
+          }}
+          onPointerCancel={cancelDrag}
+          onLostPointerCapture={(e) => {
+            if (drag.current?.id === e.pointerId) cancelDrag()
+          }}
+        >
+          {orbitalRates.map((rate, i) => {
+            const offset = i - (position ?? rateIndex)
+            const distance = Math.min(2, Math.abs(offset))
+            const angle = Math.max(-65, Math.min(65, -offset * 27))
+            const scale = 1 - distance * 0.09
+            return (
+              <div
+                key={rate}
+                id={'rate-' + i}
+                role="option"
+                aria-selected={rateIndex === i}
+                data-rate={i}
+                onClick={(e) => {
+                  if (!e.detail) select(i)
+                }}
+                style={{
+                  height: rowHeight,
+                  transform: `translateY(${offset * rowHeight}px) rotateX(${angle}deg) scale(${scale})`,
+                  opacity: 1 - distance * 0.41,
+                }}
+              >
+                {rateText(rate, lang, true)}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
   )
 }
 
-export function rateText(days: number, lang: Language) {
-  const [scale, en, ru] =
-    days >= 365
-      ? [1 / 365, 'y', 'г']
-      : days >= 1
-        ? [1, 'd', 'д']
-        : days * 24 >= 1
-          ? [24, 'h', 'ч']
-          : [1440, 'min', 'мин']
-  return Math.round(days * scale) + (lang ? ru + '/с' : en + '/s')
-}
-
-export function OrbitClock({ state, journey }: { state: Snapshot; journey: Journey }) {
+export function OrbitClock({ state, journey }: Props) {
   const { rateIndex, orbitRunning, lang } = state
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const menu = useRef<HTMLDivElement>(null)
+  const hold = useRef<number | undefined>(undefined)
+  const held = useRef(false)
   const tr = (en: string, ru: string) => (lang ? ru : en)
   const speed = rateText(orbitalRates[rateIndex], lang)
   const action = orbitRunning
     ? tr('Pause orbits', 'Остановить движение')
     : tr('Resume orbits', 'Продолжить движение')
-  const title = tr('Orbital speed', 'Скорость движения')
   const tip = action + tr(' · Right-click for speed', ' · ПКМ для выбора скорости')
   function close() {
     setOpen(false)
-    trigger.current?.focus()
+    trigger.current?.focus({ preventScroll: true })
   }
+  function cancelHold() {
+    window.clearTimeout(hold.current)
+    hold.current = undefined
+  }
+  useLayoutEffect(() => cancelHold, [])
   useLayoutEffect(() => {
     if (!open) return
-    menu.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus()
     function dismiss(e: Event) {
       if (!root.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -59,6 +217,11 @@ export function OrbitClock({ state, journey }: { state: Snapshot; journey: Journ
       document.removeEventListener('focusin', dismiss, true)
     }
   }, [open])
+  const popup = {
+    'aria-haspopup': 'listbox',
+    'aria-expanded': open,
+    'aria-controls': 'orbit-wheel',
+  } as const
   return (
     <div
       id="orbit-clock"
@@ -68,7 +231,18 @@ export function OrbitClock({ state, journey }: { state: Snapshot; journey: Journ
           e.preventDefault()
           e.stopPropagation()
           close()
+        } else if (
+          !open &&
+          (e.key === 'ArrowDown' || (e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu')
+        ) {
+          e.preventDefault()
+          setOpen(true)
         }
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        if (hold.current !== undefined) held.current = true
+        setOpen(true)
       }}
     >
       <button
@@ -77,94 +251,39 @@ export function OrbitClock({ state, journey }: { state: Snapshot; journey: Journ
         type="button"
         aria-label={tip + ' · ' + speed}
         aria-pressed={orbitRunning}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? 'orbit-menu' : undefined}
+        {...popup}
         data-tip={open ? undefined : tip}
-        onClick={() => {
-          setOpen(false)
-          journey.orbitControl('play')
-        }}
-        onContextMenu={(e) => {
-          e.preventDefault()
-          setOpen((v) => !v)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || (e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') {
-            e.preventDefault()
+        onPointerDown={(e) => {
+          held.current = false
+          if (e.pointerType !== 'touch') return
+          cancelHold()
+          hold.current = window.setTimeout(() => {
+            held.current = true
             setOpen(true)
-          }
+          }, 450)
+        }}
+        onPointerUp={cancelHold}
+        onPointerCancel={cancelHold}
+        onPointerLeave={cancelHold}
+        onClick={(e) => {
+          if (held.current && e.detail !== 0) return
+          setOpen(false)
+          journey.toggleOrbits()
         }}
       >
         <Icon name={orbitRunning ? 'clock' : 'clockPaused'} />
         <span>{speed}</span>
       </button>
-      {open && (
-        <div
-          id="orbit-menu"
-          role="menu"
-          aria-label={title}
-          ref={menu}
-          onKeyDown={(e) => {
-            const buttons = Array.from(menu.current!.querySelectorAll('button'))
-            const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
-            const step: Record<string, number> = {
-              ArrowDown: 3,
-              ArrowUp: -3,
-              ArrowLeft: -1,
-              ArrowRight: 1,
-              Home: -i,
-              End: buttons.length - i - 1,
-            }
-            if (Object.hasOwn(step, e.key)) {
-              e.preventDefault()
-              buttons[(i + step[e.key] + buttons.length) % buttons.length].focus()
-            }
-          }}
-        >
-          <div className="orbit-heading">{title}</div>
-          <div className="orbit-speeds" role="group" aria-label={title}>
-            {orbitalRates.map((rate, i) => (
-              <button
-                key={rate}
-                role="menuitemradio"
-                aria-checked={i === rateIndex}
-                onClick={() => {
-                  journey.setRate(i)
-                  close()
-                }}
-              >
-                {i === rateIndex && <Icon name="check" />}
-                {rateText(rate, lang)}
-              </button>
-            ))}
-          </div>
-          <div className="orbit-footer">
-            <output id="orbit-elapsed" aria-live="off" aria-label={tr('Model time', 'Время модели')}>
-              {elapsedTime(state.orbitDays, lang)}
-            </output>
-            {(['back', 'forward', 'reset'] as const).map((key, i) => {
-              const label = [
-                tr('Step back', 'Шаг назад'),
-                tr('Step forward', 'Шаг вперёд'),
-                tr('Reset model time', 'Сбросить время модели'),
-              ][i]
-              return (
-                <button
-                  key={key}
-                  role="menuitem"
-                  id={'orbit-' + key}
-                  title={label}
-                  aria-label={label}
-                  onClick={() => journey.orbitControl(key)}
-                >
-                  <Icon name={(['rewind', 'advance', 'restore'] as const)[i]} />
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
+      <button
+        id="orbit-expand"
+        type="button"
+        {...popup}
+        aria-label={tr('Choose orbital speed', 'Выбрать скорость движения')}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon name="chevron" />
+      </button>
+      <SpeedWheel state={state} journey={journey} open={open} close={close} />
     </div>
   )
 }

@@ -57,13 +57,8 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     rateIndex = index
     invalidateUI()
   }
-  function orbitControl(action: 'play' | 'back' | 'forward' | 'reset') {
-    if (action === 'play') orbitRunning = !orbitRunning
-    else {
-      orbitRunning = false
-      const step = orbitalRates[rateIndex]
-      orbits.move(action === 'reset' ? 0 : orbits.days + (action === 'forward' ? step : -step))
-    }
+  function toggleOrbits() {
+    orbitRunning = !orbitRunning
     invalidateUI()
   }
   function suspendOrbits(hidden: boolean) {
@@ -469,7 +464,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     const base = unit * 10 ** Math.floor(Math.log10(km / unit))
     const value = base * (km / base >= 5 ? 5 : km / base >= 2 ? 2 : 1)
 
-    return { state, orbitDays: orbits.days, p, value, width: (value / scene.span) * height, hidden, lang }
+    return { state, p, value, width: (value / scene.span) * height, hidden, lang }
   }
   function dispose() {
     disposed = true
@@ -478,8 +473,12 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   }
   return {
     snapshot,
+    // Input can cross several wheel positions between two rendered frames.
+    get rateIndex() {
+      return rateIndex
+    },
     setRate,
-    orbitControl,
+    toggleOrbits,
     suspendOrbits,
     draw,
     deepLink,

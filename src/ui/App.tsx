@@ -1,4 +1,4 @@
-import { OrbitClock, elapsedTime } from './OrbitClock.js'
+import { OrbitClock } from './OrbitClock.js'
 import { useLayoutEffect, useState } from 'react'
 import { types } from '../atlas/catalog.js'
 import { stops, clamp } from '../atlas/camera.js'
@@ -322,11 +322,6 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     if (!result) return
     if (result.state) update(result.state)
     const { p, hidden, value, lang, width } = result
-    const elapsed = document.getElementById('orbit-elapsed')
-    if (elapsed) {
-      const label = elapsedTime(result.orbitDays, lang)
-      if (elapsed.textContent !== label) elapsed.textContent = label
-    }
     rail.style.setProperty('--pos', p * 100 + '%')
     seek.value = String(Math.round(p * 10000))
     scale.hidden = hidden

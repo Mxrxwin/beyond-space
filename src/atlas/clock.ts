@@ -1,33 +1,9 @@
 import type { Body, Catalog } from './types.js'
 import { add, sub, mult } from './orbits.js'
 
-// One global rate in model days per real second. Retain the fine steps for
-// fast moons and the long intervals for the outer Solar System.
-const hour = 1 / 24
-export const orbitalRates = [
-  hour / 12,
-  hour / 4,
-  hour / 2,
-  hour,
-  3 * hour,
-  6 * hour,
-  12 * hour,
-  1,
-  2,
-  3,
-  5,
-  7,
-  14,
-  30,
-  90,
-  180,
-  365,
-  730,
-  1825,
-  3650,
-  7300,
-]
-export const defaultRateIndex = orbitalRates.indexOf(6 * hour)
+// Model days per real second, in wheel order.
+export const orbitalRates = [3 / 24, 6 / 24, 1, 7, 30]
+export const defaultRateIndex = orbitalRates.indexOf(6 / 24)
 
 export function createOrbitClock(db: Catalog) {
   const bodies = Object.values(db)

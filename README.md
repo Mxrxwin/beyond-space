@@ -13,13 +13,13 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
-## Global orbital clock in 0.8.1
+## Global orbital clock in 0.8.2
 
-The clock beside the ruler in the top toolbar starts at **6h/s** (six model hours per real second). All 48 orbiting bodies share one clock. Opening a card, changing destinations or using the ruler preserves both speed and playback state. The journey timeline has a separate play button.
+The clock beside the ruler starts at **6h/s**. All 48 orbiting bodies share one clock. Opening a card, changing destinations or using the ruler preserves both speed and playback state. The journey timeline has a separate play button.
 
-- Left-click the clock to pause orbital motion and hide the trails. Click again to resume.
-- Right-click the clock or focus it and press ↓ to choose from 21 speeds. Press Escape to close the menu. Selecting a speed while paused keeps the clock paused.
-- Use the buttons below the speeds to step backward or forward by one second of playback, or reset model time to zero. These actions pause motion. You can step backward past zero.
+- Click or tap the clock to pause orbital motion and hide trails. Tap again to resume.
+- Open the speed wheel with the chevron, a right-click or a long press on the clock. Drag, scroll or tap to select **3 hours, 6 hours, 1 day, 7 days or 30 days** per second. The wheel snaps to the closest value. Touch gestures give brief vibration feedback where supported.
+- From the keyboard, press ↓ on the clock, use the arrow keys, Home or End to select a speed and Enter or Escape to close. Changes apply immediately and preserve pause.
 - The clock suspends while the tab is hidden. The brand button resets both the journey and model time. Links identify destinations and do not include model time.
 
 The clock illustrates motion along fixed orbits. Zero corresponds to the initial atlas positions, with illustrative phases for some bodies. The clock does not predict transit or eclipse dates. See [SOURCES.md](SOURCES.md) for the model assumptions.
