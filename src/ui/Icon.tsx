@@ -9,6 +9,19 @@ const paths = {
       <path strokeWidth="4" d="M8 4V20M16 4V20" />
     </>
   ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6v6l4 2.5" />
+    </>
+  ),
+  clockPaused: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M10 8v8m4-8v8" strokeWidth="2" />
+    </>
+  ),
+  check: <path d="m5 12 5 5 9-10" />,
   rewind: <path d="M19 5L8 12L19 19Z M5 5V19" />,
   advance: <path d="M5 5L16 12L5 19Z M19 5V19" />,
   restore: <path d="M4 11a8 8 0 1 1 2 6M4 4v7h7" />,

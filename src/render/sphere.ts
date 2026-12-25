@@ -263,10 +263,9 @@ function software(): DrawSphere {
       cl = earth && loadImage('clouds')
     if (!im || (earth && (!n || !cl))) return
     const w = Math.max(48, Math.min(760, Math.ceil(size / 48) * 48))
-    const cached = frames.get(id)
-    const frame =
-      cached && cached.light.every((v, i) => Math.abs(v - light[i]) < 0.001) ? cached : undefined
-    if (frame && frame.w === w && Math.abs(rotation - frame.rot) < 0.00053)
+    const frame = frames.get(id)
+    const sameLight = frame?.light.every((v, i) => Math.abs(v - light[i]) < 0.001)
+    if (sameLight && frame && frame.w === w && Math.abs(rotation - frame.rot) < 0.00053)
       return { canvas: frame.c, extent: 1 }
     const c = frame?.c || document.createElement('canvas')
     if (c.width !== w || c.height !== w) c.width = c.height = w
@@ -279,9 +278,10 @@ function software(): DrawSphere {
     const angle = earth ? 0.22 : id === 'saturn' ? -0.28 : 0,
       cs = Math.cos(angle),
       sn = Math.sin(angle)
-    let coords = frame?.coords
-    if (!coords || frame?.w !== w) {
-      coords = new Float32Array(w * w * 5)
+    // Orbiting changes the lighting, but not the texture coordinates.
+    const resized = frame?.w !== w
+    const coords = resized ? new Float32Array(w * w * 5) : frame.coords
+    if (resized || !sameLight) {
       for (let j = 0; j < w; j++)
         for (let i = 0; i < w; i++) {
           const x = (2 * i + 1) / w - 1,
@@ -290,8 +290,11 @@ function software(): DrawSphere {
           if (!(z >= 0)) continue
           const f = x * light[0] + y * light[1] + z * light[2],
             k = (j * w + i) * 5
-          coords[k] = 1.54 + Math.atan2(x * cs - y * sn, z) / (Math.PI * 2)
-          coords[k + 1] = Math.floor((0.5 - Math.asin(y * cs + x * sn) / Math.PI) * im.height) * im.width
+          if (resized) {
+            coords[k] = 1.54 + Math.atan2(x * cs - y * sn, z) / (Math.PI * 2)
+            coords[k + 1] =
+              Math.floor((0.5 - Math.asin(y * cs + x * sn) / Math.PI) * im.height) * im.width
+          }
           coords[k + 2] = (earth ? 0.029 : 0.055) + Math.pow(Math.max(0, f), 0.56) * (earth ? 1.19 : 1.08)
           coords[k + 3] = Math.max(0, Math.min(1, -f * 5))
           coords[k + 4] =
@@ -321,7 +324,12 @@ function software(): DrawSphere {
       a[j + 3] = 255
     }
     g.putImageData(data, 0, 0)
-    remember(frames, id, { c, w, coords, data, light, rot: rotation }, 3)
+    remember(
+      frames,
+      id,
+      { c, w, coords, data, light: !resized && sameLight ? frame.light : light, rot: rotation },
+      3,
+    )
     return { canvas: c, extent: 1 }
   }
 }

@@ -17,6 +17,7 @@ test('scroll, focus stack, ruler, language, shortcuts and final panel', async ()
       }),
       clearRect: () => labels.clear(),
       fillText: (name: string) => labels.add(name),
+      createLinearGradient: () => ({ addColorStop: noop }),
       createRadialGradient: () => ({ addColorStop: noop }),
       measureText: (s: string) => ({ width: s.length * 7 }),
     },

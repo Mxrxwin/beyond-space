@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { Body, Catalog, TextPair, Language } from '../atlas/types.js'
 import { Icon } from './Icon.js'
 import { shadowRatio } from '../render/optics.js'
@@ -193,14 +192,13 @@ export function surveyImage(o: Body) {
 }
 
 export interface DetailProps {
-  controls?: ReactNode
   o: Body
   db: Catalog
   l: Language
   hyp: boolean
   visit: (id: string) => void
 }
-export function Details({ o, db, l, hyp, visit, controls }: DetailProps) {
+export function Details({ o, db, l, hyp, visit }: DetailProps) {
   const tr = (a: string, b: string) => (l ? b : a)
   const { id } = o
   const name = o.names[l]
@@ -356,7 +354,6 @@ export function Details({ o, db, l, hyp, visit, controls }: DetailProps) {
           : (o.morph ? morphologies[o.morph] : types[o.type])[l]}
       </div>
       <h1>{name}</h1>
-      {controls}
       {o.planetarySystem && (
         <button data-object={o.planetarySystem} onClick={() => visit(o.planetarySystem!)}>
           {tr('Explore orbits', 'Открыть орбиты')} · {db[o.planetarySystem].children!.length}

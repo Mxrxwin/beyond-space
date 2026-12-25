@@ -1,3 +1,4 @@
+import { orbitalRates, defaultRateIndex } from '../src/atlas/clock.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
@@ -89,79 +90,104 @@ test('exoplanet visits preserve history and hide the scale only for unknown radi
   journey.dispose()
 })
 
-test('orbital playback respects rate, avoids React updates per frame and pauses on navigation', () => {
+test('the global clock runs at 6h/s on launch without a card or per-frame React updates', () => {
   const { journey, tick, frames, markup } = setup(true)
-  journey.visit('earth-moon')
+  assert.equal(journey.snapshot().orbitRunning, true)
+  assert.equal(journey.snapshot().rateIndex, defaultRateIndex)
+  assert.match(markup(), /<nav>.*id="orbit-play".*6h\/s/)
   tick()
-  const { db } = journey.snapshot()
-  const moon = db.moon.pos
-  assert.match(markup(), /Play orbits/)
-  journey.setRate(3)
-  journey.orbitControl('play')
-  tick()
-  assert.match(markup(), /Pause orbits/)
   const t = journey.snapshot().orbitDays
   for (let i = 0; i < 25; i++) assert.equal(tick().state, null)
-  assert.ok(Math.abs(journey.snapshot().orbitDays - t - 2) < 1e-9)
+  assert.ok(Math.abs(journey.snapshot().orbitDays - t - 0.25) < 1e-9)
   assert.equal(frames.at(-1)!.time, 0)
-  assert.deepEqual(frames.at(-1)!.origin, db.earth.pos)
-  assert.notDeepEqual(db.moon.pos, moon)
-  journey.visit('moon')
-  const paused = journey.snapshot().orbitDays
-  tick()
-  assert.equal(journey.snapshot().orbitRunning, false)
-  assert.equal(journey.snapshot().orbitDays, paused)
-  assert.match(markup(), /time-offset/)
-  journey.back()
-  assert.equal(journey.snapshot().rateIndex, 3)
-  journey.orbitControl('reset')
-  assert.deepEqual(db.moon.pos, moon)
+  assert.deepEqual(frames.at(-1)!.origin, journey.snapshot().db.earth.pos)
   journey.dispose()
 })
 
-test('orbit controls and travel autoplay never run together, with reversible manual steps', () => {
+test('one speed survives every navigation mode, and no card contains playback controls', () => {
   const { journey, tick, markup } = setup(true)
-  journey.visit('inner', true)
-  journey.orbitControl('back')
+  const index = orbitalRates.indexOf(7)
+  journey.setRate(index)
+  tick() // Establish the first frame timestamp.
+  for (const id of [
+    'solar',
+    'inner',
+    'earth-moon',
+    'neptune-moons',
+    'trappist-1-system',
+    'proxima-b',
+    'sgr',
+  ]) {
+    journey.visit(id)
+    const t = journey.snapshot().orbitDays
+    tick()
+    assert.ok(Math.abs(journey.snapshot().orbitDays - t - 0.28) < 1e-8)
+    assert.equal(journey.snapshot().rateIndex, index)
+    const html = markup()
+    assert.equal(html.match(/id="orbit-clock"/g)?.length, 1)
+    assert.doesNotMatch(
+      html.slice(html.indexOf('<article')),
+      /orbit-clock|orbit-play|orbit-rate|Model time/,
+    )
+  }
+  journey.back()
+  journey.home()
+  journey.tool(true)
+  journey.play(true)
+  assert.equal(journey.snapshot().orbitRunning, true)
+  assert.equal(journey.snapshot().rateIndex, index)
+  journey.dispose()
+})
+
+test('pause freezes positions, removes trails immediately, and persists when changing speed or view', () => {
+  const { journey, tick, frames, markup } = setup(true)
+  journey.visit('galilean')
   tick()
-  assert.equal(journey.snapshot().focus, 'inner')
-  assert.equal(journey.snapshot().orbitDays, -7)
+  tick()
+  const { orbitDays, db } = journey.snapshot()
+  const initial = db.europa.pos
+  assert.ok(orbitDays > 0)
+  journey.orbitControl('play')
+  tick()
+  assert.equal(frames.at(-1)!.orbitDays, undefined)
+  assert.match(markup(), /Resume orbits/)
+  journey.close()
+  journey.setRate(orbitalRates.indexOf(1))
+  journey.visit('europa')
+  journey.back()
+  journey.home()
+  tick()
+  assert.equal(db.europa.pos, initial)
+  assert.equal(journey.snapshot().orbitDays, orbitDays)
+  assert.equal(frames.at(-1)!.orbitDays, undefined)
+  journey.orbitControl('play')
+  tick()
+  assert.ok(Math.abs(frames.at(-1)!.orbitDays! - orbitDays - 0.04) < 1e-9)
+  assert.notDeepEqual(db.europa.pos, initial)
+  journey.dispose()
+})
+
+test('manual steps, clock reset and tab suspension work without a drawer', () => {
+  const { journey, tick, markup } = setup(true)
+  journey.orbitControl('back')
+  assert.equal(journey.snapshot().orbitDays, -0.25)
   journey.orbitControl('forward')
   assert.equal(journey.snapshot().orbitDays, 0)
+  journey.setRate(999)
+  assert.equal(journey.snapshot().rateIndex, defaultRateIndex)
   journey.language()
-  assert.match(markup(), /Время модели/)
+  assert.match(markup(), /ПКМ для выбора скорости/)
   journey.orbitControl('play')
+  journey.suspendOrbits(true)
   tick()
-  journey.close()
-  assert.equal(journey.snapshot().orbitRunning, false)
-  journey.title()
-  journey.orbitControl('play')
-  journey.tool(true)
-  assert.equal(journey.snapshot().orbitRunning, false)
-  journey.tool(false)
-  journey.title()
-  journey.orbitControl('play')
-  journey.play(true)
-  assert.equal(journey.snapshot().orbitRunning, false)
-  assert.equal(journey.snapshot().playing, true)
-  journey.reset()
+  tick()
   assert.equal(journey.snapshot().orbitDays, 0)
-  journey.dispose()
-})
-
-test('returning to the same Solar System card pauses time before Earth tracking resumes', () => {
-  const { journey, tick } = setup(true)
-  journey.visit('solar', true)
+  journey.suspendOrbits(false)
   tick()
-  journey.orbitControl('play')
+  assert.ok(journey.snapshot().orbitDays > 0)
+  journey.orbitControl('reset')
   tick()
-  const time = journey.snapshot().orbitDays
-  assert.equal(journey.snapshot().focus, 'solar')
-  journey.back()
-  tick()
-  assert.equal(journey.snapshot().focus, null)
-  assert.equal(journey.snapshot().panel, 'solar')
+  assert.equal(journey.snapshot().orbitDays, 0)
   assert.equal(journey.snapshot().orbitRunning, false)
-  assert.equal(journey.snapshot().orbitDays, time)
   journey.dispose()
 })

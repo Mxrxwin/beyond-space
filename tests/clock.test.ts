@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from '../src/atlas/catalog.js'
-import { createOrbitClock, orbitalRates } from '../src/atlas/clock.js'
+import { createOrbitClock, defaultRateIndex, orbitalRates } from '../src/atlas/clock.js'
 import { add, distance, kepler, mult, sub } from '../src/atlas/orbits.js'
-import { elapsedTime } from '../src/ui/OrbitClock.js'
+import { elapsedTime, rateText } from '../src/ui/OrbitClock.js'
 
 const date = new Date('2026-12-26T00:00:00Z')
 test('the model clock restores all centres exactly and keeps orbit samples across seeks', () => {
@@ -62,16 +62,12 @@ test('Triton advances in the opposite direction to Proteus and completes a full 
     assert.ok(distance(start, relative()) < 0.00001)
   }
 })
-test('only orbital systems offer speeds and negative model time formats consistently', () => {
-  const db = catalog(date)
-  const enabled = Object.values(db).filter((o) => orbitalRates(o))
-  assert.equal(enabled.length, 14)
-  for (const o of enabled) {
-    assert.equal(o.type, 'group')
-    const rates = orbitalRates(o)!
-    assert.equal(rates.length, 5)
-    assert.ok(rates.every((v, i) => v > 0 && (!i || v > rates[i - 1])))
-  }
+test('the global speed scale includes the six-hour default and keeps negative time precise', () => {
+  assert.equal(orbitalRates[defaultRateIndex], 0.25)
+  assert.equal(rateText(orbitalRates[defaultRateIndex], 0), '6h/s')
+  assert.equal(rateText(orbitalRates[defaultRateIndex], 1), '6ч/с')
+  assert.ok(orbitalRates.every((v, i) => v > 0 && (!i || v > orbitalRates[i - 1])))
+  assert.equal(new Set(orbitalRates.map((v) => rateText(v, 0))).size, orbitalRates.length)
   assert.equal(elapsedTime(-1.25, 1), '−1 д 06:00')
   assert.equal(elapsedTime(1 / 24, 0), '+0 d 01:00')
   assert.equal(elapsedTime(0.999999, 1), '+1 д 00:00')

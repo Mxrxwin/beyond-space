@@ -127,3 +127,37 @@ test('GPU reuses still frames and evicts old maps, with a separate ring texture'
   assert.equal(deleted, 3)
   assert.equal(images.size, 6)
 })
+
+test('software rendering updates sunlight without replacing a moving planet’s canvas or pixel buffer', () => {
+  const frames: Uint8ClampedArray[] = []
+  const ctx = {
+    drawImage() {},
+    getImageData: () => ({ data: new Uint8ClampedArray([160, 160, 160, 255]) }),
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: (image: ImageData) => frames.push(image.data),
+  }
+  images.clear()
+  Object.assign(globalThis, {
+    window: {},
+    Image: class {
+      complete = true
+      naturalWidth = 1
+      width = 1
+      height = 1
+    },
+    document: { createElement: () => ({ getContext: (type: string) => (type === '2d' ? ctx : null) }) },
+  })
+  const draw = createSphere()
+  const first = draw('mars', 48, 0, [0, 0, 1])!
+  const center = 4 * (24 * 48 + 24)
+  const day = frames[0][center]
+  const second = draw('mars', 48, 0, [0, 0, -1])!
+  assert.equal(first.canvas, second.canvas)
+  assert.equal(frames[0], frames[1])
+  assert.ok(frames[1][center] < day)
+  draw('mars', 48, 0, [0, 0, -1])
+  assert.equal(frames.length, 2)
+  draw('mars', 96, 0, [0, 0, -1])
+  assert.equal(frames[2].length, 96 * 96 * 4)
+  images.clear()
+})

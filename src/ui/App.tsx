@@ -59,6 +59,7 @@ function Header({ state, journey }: Props) {
           ND<sup>°</sup>
         </button>
         <nav>
+          {!state.film && <OrbitClock state={state} journey={journey} />}
           <Button
             id="ruler"
             symbol="ruler"
@@ -170,15 +171,6 @@ function Timeline({ state, journey }: Props) {
               : id === 'solar' || (o.type === 'group' && o.archive)
                 ? tr('Planetary system', 'Планетная система')
                 : types[o.type][lang]}
-            {!state.rates && state.orbitDays !== 0 && (
-              <button
-                id="time-offset"
-                title={tr('Reset model time', 'Сбросить время модели')}
-                onClick={() => journey.orbitControl('reset')}
-              >
-                {tr('Model', 'Модель')} {elapsedTime(state.orbitDays, lang)} <Icon name="restore" />
-              </button>
-            )}
           </div>
           <button id="name" onClick={journey.title}>
             {o.names[lang]}
@@ -258,17 +250,7 @@ function Drawer({ state, journey }: Props) {
         {panel === 'about' ? (
           <About lang={lang} />
         ) : (
-          panel && (
-            <Details
-              controls={<OrbitClock state={state} journey={journey} />}
-              key={panel}
-              o={db[panel]}
-              db={db}
-              l={lang}
-              hyp={hyp}
-              visit={journey.visit}
-            />
-          )
+          panel && <Details key={panel} o={db[panel]} db={db} l={lang} hyp={hyp} visit={journey.visit} />
         )}
       </article>
     </aside>
@@ -317,7 +299,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     (e) => {
       if (
         e.target instanceof HTMLElement &&
-        e.target.closest('#orbit-clock, #time-offset') &&
+        e.target.closest('#orbit-clock') &&
         (e.key === ' ' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End')
       )
         return
@@ -328,7 +310,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   document.addEventListener(
     'visibilitychange',
     () => {
-      if (document.hidden) journey.pauseOrbits()
+      journey.suspendOrbits(document.hidden)
     },
     { signal },
   )

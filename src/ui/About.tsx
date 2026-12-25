@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 08</div>
+      <div className="eyebrow">Beyond Space · 08.1</div>
       <h1>BEYOND°</h1>
       <p>
         {tr(
@@ -19,8 +19,8 @@ export function About({ lang }: { lang: Language }) {
       </p>
       <h3>
         {tr(
-          'Distances use 3D positions. The screen is an orthographic projection. Small dots are markers. The model clock starts at page load. Use a system card to move forward or back along approximate orbits. Closing it pauses the model. Exoplanet phases and surfaces are illustrative. Moon orbits are approximate.',
-          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. Точки обозначают мелкие объекты. За ноль принято время загрузки. В карточке системы можно запустить движение по орбитам или шагнуть назад. При закрытии карточки движение останавливается. Орбиты спутников приближённые. Фазы и поверхности экзопланет показаны условно.',
+          'Distances use 3D positions. The screen is an orthographic projection. Small dots are markers. The clock in the toolbar starts at six model hours per second. Click to pause or resume orbits. Right-click to change speed. Exoplanet phases and surfaces are illustrative. Moon orbits are approximate.',
+          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. Точки обозначают мелкие объекты. Часы в верхней панели запускаются со скоростью 6 модельных часов в секунду. Левый клик останавливает движение и скрывает следы. Повторный клик продолжает движение. Правый клик открывает выбор скорости. Орбиты спутников приближённые. Фазы и поверхности экзопланет показаны условно.',
         )}
       </h3>
       <p>

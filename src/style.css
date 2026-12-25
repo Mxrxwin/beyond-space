@@ -432,7 +432,6 @@ body.film #ui {
 body.open #drawer {
   transform: none;
 }
-body.open nav,
 body.open #scale,
 body.open #hint {
   visibility: hidden;
@@ -556,71 +555,94 @@ body.open #end strong {
   visibility: hidden;
 }
 
+/* Keep the global clock within reach while a card is open. */
+header {
+  z-index: 3;
+}
+body.open header {
+  right: calc(var(--panel) + var(--edge));
+}
+@media (max-width: 1040px) {
+  body.open nav > :not(#orbit-clock) {
+    display: none;
+  }
+}
 #orbit-clock {
-  border-block: 1px solid #ffffff20;
-  padding: 14px 0;
-  margin: 0 0 20px;
-}
-.clock-head,
-.clock-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.clock-head {
-  justify-content: space-between;
-  color: #a3acb9;
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-#orbit-elapsed,
-#orbit-rate,
-#time-offset {
-  font: 12px var(--mono);
-  color: var(--ice);
-}
-.clock-controls button {
-  padding: 0;
-  border: 0;
-  flex: 0 0 33px;
-  height: 34px;
-  border-radius: 50%;
-  color: #ced2d9;
-}
-.clock-controls button:hover {
-  background: #ffffff14;
-  color: white;
+  position: relative;
 }
 #orbit-play {
-  background: var(--ice);
-  color: #081016;
+  width: auto;
+  gap: 6px;
+  padding-inline: 6px;
+  font: 12px var(--mono);
+}
+#orbit-play[aria-pressed='true'] {
+  color: var(--ice);
+}
+#orbit-play[aria-pressed='false'] span {
+  color: #9aa3af;
 }
 #orbit-play:hover {
-  background: white;
+  color: white;
 }
-#orbit-rate {
-  color: #e3edf5;
-  margin-left: auto;
-  min-width: 0;
-  padding: 7px 4px;
-  border: 1px solid #ffffff29;
+#orbit-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 268px;
+  max-height: calc(90vh - 46px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  border: 1px solid #ffffff25;
+  border-radius: 13px;
+  padding: 13px;
+  color: #dce6f3;
+  background: #0d1118fa;
+  box-shadow: 0 16px 50px #000b;
+}
+.orbit-heading {
+  font-size: 13px;
+  padding: 1px 4px 12px;
+}
+.orbit-speeds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+#orbit-menu button {
+  width: 100%;
+  height: 32px;
   border-radius: 6px;
-  background: #131820;
-  cursor: pointer;
+  font: 12px var(--mono);
+  gap: 3px;
+  background: #ffffff06;
 }
-#orbit-rate:focus-visible {
-  outline: 2px solid var(--ice);
-  outline-offset: 3px;
+#orbit-menu button:focus-visible {
+  outline-offset: -2px;
 }
-#time-offset {
-  border-left: 1px solid #ffffff40;
-  padding-left: 12px;
-  gap: 5px;
+#orbit-menu button:hover {
+  background: #ffffff15;
 }
-#time-offset svg {
+#orbit-menu button[aria-checked='true'] {
+  color: var(--ice);
+  background: #91cfff20;
+  box-shadow: inset 0 0 0 1px #a4dafa55;
+}
+#orbit-menu button svg {
   width: 14px;
   height: 14px;
 }
-#time-offset:hover {
-  color: white;
+.orbit-footer {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 32px);
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff20;
+}
+#orbit-elapsed {
+  font: 12px var(--mono);
+  color: var(--ice);
 }

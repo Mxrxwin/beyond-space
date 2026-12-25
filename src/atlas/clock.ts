@@ -1,23 +1,33 @@
 import type { Body, Catalog } from './types.js'
 import { add, sub, mult } from './orbits.js'
 
-// Model days per real second. The middle setting is the default.
-// A step button advances by one second of playback at the selected rate.
+// One global rate in model days per real second. Retain the fine steps for
+// fast moons and the long intervals for the outer Solar System.
 const hour = 1 / 24
-const rates: Record<string, number[]> = {
-  inner: [1, 3, 7, 14, 30],
-  solar: [7, 30, 90, 180, 365],
-  dwarfs: [30, 90, 365, 2 * 365, 5 * 365],
-  kuiper: [365, 2 * 365, 5 * 365, 10 * 365, 20 * 365],
-  'mars-moons': [hour / 12, hour / 4, hour / 2, hour, 3 * hour],
-  'earth-moon': [hour, 6 * hour, 1, 2, 5],
-  'pluto-charon': [hour, 3 * hour, 6 * hour, 12 * hour, 1],
-}
-const shortRates = [hour / 4, hour, 3 * hour, 6 * hour, 12 * hour]
-export function orbitalRates(o: Body | undefined) {
-  if (o?.type !== 'group') return
-  return rates[o.id] ?? (o.parent ? shortRates : undefined)
-}
+export const orbitalRates = [
+  hour / 12,
+  hour / 4,
+  hour / 2,
+  hour,
+  3 * hour,
+  6 * hour,
+  12 * hour,
+  1,
+  2,
+  3,
+  5,
+  7,
+  14,
+  30,
+  90,
+  180,
+  365,
+  730,
+  1825,
+  3650,
+  7300,
+]
+export const defaultRateIndex = orbitalRates.indexOf(6 * hour)
 
 export function createOrbitClock(db: Catalog) {
   const bodies = Object.values(db)

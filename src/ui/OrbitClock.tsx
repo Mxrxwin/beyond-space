@@ -1,3 +1,5 @@
+import { useState, useRef, useLayoutEffect } from 'react'
+import { orbitalRates } from '../atlas/clock.js'
 import type { Journey, Snapshot } from '../atlas/journey.js'
 import type { Language } from '../atlas/types.js'
 import { Icon } from './Icon.js'
@@ -15,69 +17,154 @@ export function elapsedTime(days: number, l: Language) {
   )
 }
 
-function rateText(days: number, l: Language) {
-  const scale = days >= 1 ? 1 : days * 24 >= 1 ? 24 : 1440
-  const unit = scale === 1 ? (l ? 'сут' : 'd') : scale === 24 ? (l ? 'ч' : 'h') : l ? 'мин' : 'min'
-  return Math.round(days * scale) + ' ' + unit + (l ? '/с' : '/s')
+export function rateText(days: number, lang: Language) {
+  const [scale, en, ru] =
+    days >= 365
+      ? [1 / 365, 'y', 'г']
+      : days >= 1
+        ? [1, 'd', 'д']
+        : days * 24 >= 1
+          ? [24, 'h', 'ч']
+          : [1440, 'min', 'мин']
+  return Math.round(days * scale) + (lang ? ru + '/с' : en + '/s')
 }
+
 export function OrbitClock({ state, journey }: { state: Snapshot; journey: Journey }) {
-  const { rates, rateIndex, orbitDays, orbitRunning, lang } = state
-  if (!rates) return null
+  const { rateIndex, orbitRunning, lang } = state
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const tr = (en: string, ru: string) => (lang ? ru : en)
-  const run = orbitRunning
+  const speed = rateText(orbitalRates[rateIndex], lang)
+  const action = orbitRunning
     ? tr('Pause orbits', 'Остановить движение')
-    : tr('Play orbits', 'Запустить движение')
-  const label = tr('Model time', 'Время модели')
-  const step = rateText(rates[rateIndex], lang).split('/')[0]
+    : tr('Resume orbits', 'Продолжить движение')
+  const title = tr('Orbital speed', 'Скорость движения')
+  const tip = action + tr(' · Right-click for speed', ' · ПКМ для выбора скорости')
+  function close() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+  useLayoutEffect(() => {
+    if (!open) return
+    menu.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus()
+    function dismiss(e: Event) {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss, true)
+    document.addEventListener('focusin', dismiss, true)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true)
+      document.removeEventListener('focusin', dismiss, true)
+    }
+  }, [open])
   return (
-    <section id="orbit-clock" aria-label={label}>
-      <div className="clock-head">
-        <span>{label}</span>
-        <output id="orbit-elapsed" aria-live="off">
-          {elapsedTime(orbitDays, lang)}
-        </output>
-      </div>
-      <div className="clock-controls">
-        <button
-          id="orbit-back"
-          aria-label={tr('Back by ', 'Назад на ') + step}
-          title={'−' + step}
-          onClick={() => journey.orbitControl('back')}
+    <div
+      id="orbit-clock"
+      ref={root}
+      onKeyDown={(e) => {
+        if (open && e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          close()
+        }
+      }}
+    >
+      <button
+        id="orbit-play"
+        ref={trigger}
+        type="button"
+        aria-label={tip + ' · ' + speed}
+        aria-pressed={orbitRunning}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? 'orbit-menu' : undefined}
+        data-tip={open ? undefined : tip}
+        onClick={() => {
+          setOpen(false)
+          journey.orbitControl('play')
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setOpen((v) => !v)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || (e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') {
+            e.preventDefault()
+            setOpen(true)
+          }
+        }}
+      >
+        <Icon name={orbitRunning ? 'clock' : 'clockPaused'} />
+        <span>{speed}</span>
+      </button>
+      {open && (
+        <div
+          id="orbit-menu"
+          role="menu"
+          aria-label={title}
+          ref={menu}
+          onKeyDown={(e) => {
+            const buttons = Array.from(menu.current!.querySelectorAll('button'))
+            const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+            const step: Record<string, number> = {
+              ArrowDown: 3,
+              ArrowUp: -3,
+              ArrowLeft: -1,
+              ArrowRight: 1,
+              Home: -i,
+              End: buttons.length - i - 1,
+            }
+            if (Object.hasOwn(step, e.key)) {
+              e.preventDefault()
+              buttons[(i + step[e.key] + buttons.length) % buttons.length].focus()
+            }
+          }}
         >
-          <Icon name="rewind" />
-        </button>
-        <button id="orbit-play" title={run} aria-label={run} onClick={() => journey.orbitControl('play')}>
-          <Icon name={orbitRunning ? 'pause' : 'play'} />
-        </button>
-        <button
-          id="orbit-forward"
-          aria-label={tr('Forward by ', 'Вперёд на ') + step}
-          title={'+' + step}
-          onClick={() => journey.orbitControl('forward')}
-        >
-          <Icon name="advance" />
-        </button>
-        <select
-          id="orbit-rate"
-          aria-label={tr('Orbital playback speed', 'Скорость движения')}
-          value={rateIndex}
-          onChange={(e) => journey.setRate(Number(e.currentTarget.value))}
-        >
-          {rates.map((rate, i) => (
-            <option value={i} key={rate}>
-              {rateText(rate, lang)}
-            </option>
-          ))}
-        </select>
-        <button
-          id="orbit-reset"
-          title={tr('Reset model time', 'Сбросить время модели')}
-          aria-label={tr('Reset model time', 'Сбросить время модели')}
-          onClick={() => journey.orbitControl('reset')}
-        >
-          <Icon name="restore" />
-        </button>
-      </div>
-    </section>
+          <div className="orbit-heading">{title}</div>
+          <div className="orbit-speeds" role="group" aria-label={title}>
+            {orbitalRates.map((rate, i) => (
+              <button
+                key={rate}
+                role="menuitemradio"
+                aria-checked={i === rateIndex}
+                onClick={() => {
+                  journey.setRate(i)
+                  close()
+                }}
+              >
+                {i === rateIndex && <Icon name="check" />}
+                {rateText(rate, lang)}
+              </button>
+            ))}
+          </div>
+          <div className="orbit-footer">
+            <output id="orbit-elapsed" aria-live="off" aria-label={tr('Model time', 'Время модели')}>
+              {elapsedTime(state.orbitDays, lang)}
+            </output>
+            {(['back', 'forward', 'reset'] as const).map((key, i) => {
+              const label = [
+                tr('Step back', 'Шаг назад'),
+                tr('Step forward', 'Шаг вперёд'),
+                tr('Reset model time', 'Сбросить время модели'),
+              ][i]
+              return (
+                <button
+                  key={key}
+                  role="menuitem"
+                  id={'orbit-' + key}
+                  title={label}
+                  aria-label={label}
+                  onClick={() => journey.orbitControl(key)}
+                >
+                  <Icon name={(['rewind', 'advance', 'restore'] as const)[i]} />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
