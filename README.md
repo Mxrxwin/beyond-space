@@ -6,6 +6,14 @@ A desktop atlas that follows a continuous change of scale from Earth to the cosm
 
 Use Node.js 20+ and run `npm run dev`. Open http://127.0.0.1:4173/. Run `npm test` for catalogue, orbital and scale checks. Run `npm run build` for a deployable static directory and a separate portable `dist/Beyond-Space.html`. Exclude the portable file when deploying the modular version. WebP maps are fetched on demand. EHT, NASA and DSS2 sky images require network access.
 
+## Camera and rendering in 0.4
+
+Open `#milky` and click the marker at the centre to visit Sagittarius A*. The renderer skips orbits whose projected bounds fall outside the viewport. Without WebGL, black holes and quasars reuse two disk textures while a moving highlight follows the flow.
+
+Flights vary from 0.5 to 2.2 seconds with distance and scale. Selecting another destination mid-flight starts from the current view. The decorative sky shifts slightly behind the catalogue. Reduced motion disables flights and background movement.
+
+To check a build in a browser, try both the local server and the standalone HTML. Visit `#sgr` directly and from the Milky Way, zoom, close the drawer and return with Backspace or Delete. Repeat the visit and press Home during the flight. Check `#m87star`, `#ton` and the Galilean moons as well. Node tests simulate canvas and WebGL calls and cannot measure browser frame times.
+
 ## Rendering in 0.3
 
 Try `#sun`, `#betelgeuse`, `#sgr`, `#m87star`, `#ton`, `#milky`, `#orion`, `#messier-57` and `#web`. The star and disk shaders animate at up to 30 updates per second. The atlas compiles each effect on first use and caches up to six stills. Larger stars have moving granulation and a corona. Galaxies, nebulae and the cosmic web use procedural illustrations. Browsers without WebGL use simpler Canvas drawings. The reduced-motion preference freezes the shader clock.

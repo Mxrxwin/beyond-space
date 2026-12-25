@@ -116,24 +116,21 @@ export function field(id) {
   sprites.set(id, canvas)
   return canvas
 }
-export function singularity(g, x, y, r, quasar, time) {
-  g.save()
-  g.translate(x, y)
-  g.rotate(-0.23)
-  const rng = random(),
-    color = quasar ? '#9bcaff' : '#ff912f'
-  glow(g, 0, 0, r * 1.7, color, 0.21)
-  if (quasar)
-    for (const s of [-1, 1]) {
-      g.save()
-      g.scale(0.09, 1)
-      glow(g, 0, s * r, r * 1.55, '#73abff', 0.42)
-      g.restore()
-    }
+// Two fixed textures at most. Zoom and animation never allocate a new disk.
+const disks = new Map()
+function diskTexture(color) {
+  if (disks.has(color)) return disks.get(color)
+  const canvas = document.createElement('canvas')
+  const r = 512
+  canvas.width = 2 * r
+  canvas.height = r
+  const g = canvas.getContext('2d')
+  const rng = random()
+  g.translate(r, r / 2)
   g.globalCompositeOperation = 'lighter'
   function disk(front) {
     for (let i = 0; i < 520; i++) {
-      const a = rng() * Math.PI + (front ? 0 : Math.PI) + Math.sin(time * 0.3) * 0.08
+      const a = rng() * Math.PI + (front ? 0 : Math.PI)
       const f = (rng() ** 2 * 0.69 + 0.19) * r
       g.beginPath()
       g.ellipse(0, 0, f, f * 0.17, 0, a, a + rng() * 0.55)
@@ -155,8 +152,35 @@ export function singularity(g, x, y, r, quasar, time) {
   g.strokeStyle = '#fff1cc'
   g.lineWidth = r * 0.012
   g.stroke()
+  g.shadowBlur = 0
   g.globalCompositeOperation = 'lighter'
   disk(true)
+  disks.set(color, canvas)
+  return canvas
+}
+export function singularity(g, x, y, r, quasar, time) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(-0.23)
+  const color = quasar ? '#9bcaff' : '#ff912f'
+  glow(g, 0, 0, r * 1.7, color, 0.21)
+  if (quasar)
+    for (const s of [-1, 1]) {
+      g.save()
+      g.scale(0.09, 1)
+      glow(g, 0, s * r, r * 1.55, '#73abff', 0.42)
+      g.restore()
+    }
+  if (r < 32 && !disks.has(color)) {
+    // A brief marker on approach, before WebGL takes over.
+    g.scale(1, 0.24)
+    glow(g, 0, 0, r, color)
+  } else {
+    g.drawImage(diskTexture(color), -r, -r / 2, 2 * r, r)
+    const a = time * 0.55
+    g.scale(1, 0.17)
+    glow(g, Math.cos(a) * r * 0.46, Math.sin(a) * r * 0.46, r * 0.24, '#fff1cc', 0.27)
+  }
   g.restore()
 }
 

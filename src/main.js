@@ -1,6 +1,6 @@
 import { createSurvey } from './survey.js'
 import { catalog, types } from './catalog.js'
-import { camera, stops, focusSpan, clamp } from './camera.js'
+import { camera, stops, focusSpan, clamp, flightDuration, flightScene } from './camera.js'
 import { distance, LY, AU } from './orbits.js'
 import { renderer } from './render.js'
 import { details, length } from './details.js'
@@ -53,9 +53,8 @@ let p = 0,
   zoomTarget = 1
 let lastPaintTime = performance.now()
 let previous = performance.now(),
-  motion = 0,
+  flight = null,
   shift = 0,
-  from = null,
   clock = 0,
   lastLabel = '',
   lastFrame = 0
@@ -168,7 +167,7 @@ function show(id) {
 }
 function about() {
   return (
-    '<div class="eyebrow">Beyond Space · 03</div><h1>BEYOND°</h1><p>' +
+    '<div class="eyebrow">Beyond Space · 04</div><h1>BEYOND°</h1><p>' +
     tr(
       'Scroll from Earth to the oldest light we can see. Click a body to visit it. Click the current title for its details.',
       'Прокручивай от Земли к древнейшему доступному свету. Клик по объекту переносит к нему, по названию внизу открывает описание.',
@@ -196,8 +195,7 @@ function about() {
   )
 }
 function transition() {
-  from = scene
-  motion = reduce ? 0 : 1
+  flight = reduce ? null : { from: scene, elapsed: 0 }
 }
 function play(on) {
   if (on) {
@@ -496,24 +494,20 @@ function draw(now) {
     o = db[id]
   const span = focus ? focusSpan(o, db) * zoom : cam.span,
     origin = focus ? o.pos : db.earth.pos
-  const a = motion * motion * (3 - 2 * motion)
-  if (now - lastFrame < 31 && !playing && zoom === zoomTarget && p === goal && shift === on && !motion)
+  if (now - lastFrame < 31 && !playing && zoom === zoomTarget && p === goal && shift === on && !flight)
     return
   lastFrame = now
   if (!reduce) clock += Math.min(0.08, (now - lastPaintTime) / 1000)
   lastPaintTime = now
-  if (motion) {
-    const peak = Math.max(from.span, span, distance(from.origin, origin) * 2)
-    const t = 1 - a
-    const extent = t < 0.5 ? from.span * (peak / from.span) ** (t * 2) : span * (peak / span) ** (a * 2)
-    const travel = clamp((t - 0.38) / 0.24)
-    scene = {
-      span: extent,
-      origin: travel === 1 ? origin : origin.map((v, j) => from.origin[j] * (1 - travel) + v * travel),
-    }
-    motion = Math.max(0, motion - dt / 1.05)
-  } else scene = { span, origin }
-  view.paint({ ...scene, lang, focus, hyp, p, shift, time: clock, film, mouse, measure })
+  const destination = { span, origin }
+  if (flight) {
+    flight.duration ??= flightDuration(flight.from, destination)
+    const progress = flight.elapsed / flight.duration
+    scene = flightScene(flight.from, destination, progress)
+    if (progress >= 1) flight = null
+    else flight.elapsed += dt
+  } else scene = destination
+  view.paint({ ...scene, lang, focus, hyp, p, shift, time: clock, film, mouse, measure, reduce })
   let label = id + lang + cam.n
   if (lastLabel !== label) {
     lastLabel = label

@@ -5,6 +5,22 @@ import { AU, LY } from './orbits.js'
 import { clamp, project, layer } from './camera.js'
 import { createSphere, loadImage } from './sphere.js'
 
+// Projection is linear and the orbital samples are fixed at page load.
+// Bound the actual projected ellipse, including its offset from the parent.
+function orbitShape(path) {
+  const zero = [0, 0, 0]
+  const points = path.map((v) => project(v, zero, 1, 0, 0))
+  const xs = points.map(([x]) => x)
+  const ys = points.map(([, y]) => y)
+  return {
+    points,
+    left: Math.min(...xs),
+    right: Math.max(...xs),
+    top: Math.min(...ys),
+    bottom: Math.max(...ys),
+  }
+}
+
 export function renderer(db) {
   const sky = document.querySelector('#sky'),
     world = document.querySelector('#world')
@@ -16,6 +32,7 @@ export function renderer(db) {
   const surveyHits = []
   const rich = objects.filter((o) => o.number)
   const core = objects.filter((o) => !o.number)
+  const orbits = new Map(core.filter((o) => o.path).map((o) => [o.id, orbitShape(o.path)]))
   let w,
     h,
     dpr,
@@ -187,11 +204,16 @@ export function renderer(db) {
     }
     if (o.id === 'saturn') rings(0)
   }
-  function paint({ span, origin, lang, focus, hyp, p, shift, time, film, mouse, measure }) {
+  function paint({ span, origin, lang, focus, hyp, p, shift, time, film, mouse, measure, reduce }) {
     const scale = h / span,
       cx = (w - shift) / 2,
       cy = h * 0.477
     const pos = (v) => project(v, origin, scale, cx, cy)
+    // Only the decorative sky moves. The extra margin keeps its edges offscreen.
+    const depth = clamp(Math.log10((123e9 * LY) / span) / 20)
+    sky.style.transform = reduce
+      ? 'none'
+      : `translateX(${-Math.min(shift * 0.016, w * 0.008)}px) scale(${1.02 + 0.075 * depth})`
     labelEdge = w - shift
     hover = hit(...mouse)
     surveyHits.length = 0
@@ -265,7 +287,7 @@ export function renderer(db) {
     if (span > 8e3 * LY && span < 3e8 * LY) {
       for (const o of core)
         if (o.type === 'galaxy' && span < Math.max(1e7 * LY, Math.hypot(...o.pos) * 28)) show.add(o.id)
-      if (span < 180000 * LY) show.add('sgr')
+      if (focus === 'milky' || span < 180000 * LY) show.add('sgr')
     }
     if (span > 1.2e7 * LY)
       for (const id of ['local', 'virgo', 'coma', '3c273', 'ton', 'j0313']) show.add(id)
@@ -307,12 +329,17 @@ export function renderer(db) {
     g.globalAlpha = 1 - end
     for (const o of list) {
       if (!o.path || o.a * scale < 8 || o.a * scale > w * 2.6) continue
-      let c = db[o.parent].pos
+      const [x, y] = pos(db[o.parent].pos)
+      const orbit = orbits.get(o.id)
+      if (
+        x + orbit.right * scale < -1 ||
+        x + orbit.left * scale > w + 1 ||
+        y + orbit.bottom * scale < -1 ||
+        y + orbit.top * scale > h + 1
+      )
+        continue
       g.beginPath()
-      for (const v of o.path) {
-        let [x, y] = pos([c[0] + v[0], c[1] + v[1], c[2] + v[2]])
-        g.lineTo(x, y)
-      }
+      for (const [dx, dy] of orbit.points) g.lineTo(x + dx * scale, y + dy * scale)
       g.strokeStyle = 'rgba(166,193,222,.23)'
       g.lineWidth = 0.8
       g.stroke()

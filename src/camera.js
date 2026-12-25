@@ -48,6 +48,48 @@ export function project(point, origin, scale, x, y) {
   return [x + a * 0.95106 - b * 0.30902, y - (b * 0.95106 + a * 0.30902) * 0.73 - c * 0.68345]
 }
 export const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n))
+
+function flightPeak(from, to, separation) {
+  // Leave more room for sideways motion when many decades of zoom
+  // compress the crossing into a few frames.
+  const widest = Math.max(from.span, to.span, 2 * separation)
+  const decades = Math.log10(widest / from.span) + Math.log10(widest / to.span)
+  const crossing = separation * (2 + 0.18 * Math.max(0, decades - 4))
+  return Math.max(widest, Math.min(stops.at(-1)[1], crossing))
+}
+
+// Measure zoom in log space. A short hop between moons should take less
+// time than crossing the Galaxy, even when the two targets are equally large.
+export function flightDuration(from, to) {
+  const peak = flightPeak(from, to, distance(from.origin, to.origin))
+  const zoom = Math.log(peak / from.span) + Math.log(peak / to.span)
+  return Math.min(2.2, 0.5 + 0.19 * Math.sqrt(zoom))
+}
+
+export function flightScene(from, to, progress) {
+  if (progress <= 0) return from
+  if (progress >= 1) return to
+  const t = progress * progress * (3 - 2 * progress)
+  const separation = distance(from.origin, to.origin)
+  if (!separation) return { origin: to.origin, span: from.span * (to.span / from.span) ** t }
+
+  // A smooth crest replaces the two zoom ramps. Pan fastest at the widest
+  // view, easing out before close-up coordinates need full precision.
+  const peak = flightPeak(from, to, separation)
+  const a = Math.acosh(peak / from.span)
+  const b = Math.acosh(peak / to.span)
+  const z = (a + b) * t - a
+  const span = peak / Math.cosh(z)
+  // Normalised tanh, evaluated from the nearer endpoint to avoid cancellation.
+  const forward = z <= 0
+  const start = forward ? from : to
+  const end = forward ? to : from
+  const u = forward ? t : 1 - t
+  const fraction = a + b === 0 ? u : (Math.sinh((a + b) * u) / Math.sinh(a + b)) * (span / end.span)
+  const origin = start.origin.map((v, i) => v + (end.origin[i] - v) * fraction)
+  return { span, origin }
+}
+
 export function layer(d, important) {
   return d >= 10 ? 'sphere' : d >= 1 || important ? 'point' : 'hidden'
 }
