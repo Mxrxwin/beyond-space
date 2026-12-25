@@ -1,52 +1,142 @@
-// Orthographic ray/sphere intersection. The texture follows the surface normal
-// through axial tilt and longitude rotation; clouds move independently.
+import type { Point, Vec3 } from '../atlas/types.js'
+import { mapWidth, mapHeight, surfacePixels } from './surfaces.js'
+import { ringExtent, ringProfile, profileWidth } from './rings.js'
+
+const air: Record<string, Vec3> = {
+  earth: [0.22, 0.58, 1],
+  venus: [1, 0.78, 0.44],
+  mars: [0.46, 0.19, 0.1],
+  jupiter: [0.42, 0.32, 0.22],
+  saturn: [0.54, 0.43, 0.27],
+  uranus: [0.29, 0.7, 0.85],
+  neptune: [0.18, 0.38, 0.93],
+  titan: [0.92, 0.49, 0.18],
+  pluto: [0.09, 0.18, 0.3],
+  triton: [0.06, 0.12, 0.18],
+}
+const vacuum: Vec3 = [0, 0, 0]
+// The sky-plane direction follows the projected Sun. A fixed forward
+// component leaves enough of the lit hemisphere visible at every date.
+export function lighting([x, y]: Point): Vec3 {
+  const d = Math.hypot(x, y)
+  return d ? [(0.94 * x) / d, (-0.94 * y) / d, 0.341] : [-0.82, 0.46, 0.341]
+}
 const vertex = `attribute vec2 p;
 varying vec2 q;
 void main(){ q=p; gl_Position=vec4(p,0.,1.); }`
 const fragment = `precision highp float;
 varying vec2 q;
-uniform sampler2D day,night,cloud;
-uniform float spin,tilt,kind;
+uniform sampler2D day,night,cloud,bands;
+uniform float spin,tilt,kind,extent;
+uniform vec3 haze,light;
+vec4 profile(float d){
+ vec4 band=texture2D(bands,vec2(d/extent,.5));
+ return (d<1.14 || d>2.42)?vec4(0.):band;
+}
 void main(){
- float r=length(q);
- if(r>1.)discard;
- float z=sqrt(max(0.,1.-r*r));
- vec3 N=vec3(q,z),L=normalize(vec3(-.84,.46,.34));
- float f=dot(N,L);
- vec2 a=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*q;
- vec2 uv=vec2(fract(.54+atan(a.x,z)/6.283185+spin),.5-asin(clamp(a.y,-1.,1.))/3.141593);
- vec3 base=texture2D(day,uv).rgb;
- float lit=pow(max(f,0.),.56);
- vec3 col=base*(.045+lit*1.18);
- if(kind==1.){
-   float c=texture2D(cloud,vec2(fract(uv.x+.017+spin*.09),uv.y)).r;
-   vec3 lights=texture2D(night,uv).rgb;
-   vec3 sea=base*vec3(.88,1.09,1.42);
-   float water=smoothstep(.04,.22,base.b-base.r);
-   float glint=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),27.)*water;
-   col=mix(sea,vec3(1.),min(1.,c*1.25))*(.022+lit*1.39);
-   col+=vec3(.35,.38,.35)*glint*(1.-c);
-   col+=lights*vec3(1.65,1.25,.76)*(1.-smoothstep(-.23,.05,f))*(1.-c*.74);
-   col+=vec3(.12,.46,.97)*(.21*pow(1.-z,1.8)+.078)*lit;
-   col+=vec3(.24,.63,1.)*pow(1.-z,4.)*(.08+smoothstep(-.4,.55,f)*1.65);
+ vec2 p=q*extent;
+ float r=length(p);
+ vec3 L=normalize(light);
+ mat2 rot=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
+ vec2 a=rot*p;
+ vec3 axis=vec3(sin(tilt)*.95074,cos(tilt)*.95074,.31);
+ vec4 result=vec4(0.);
+ if(r<=1.){
+   float z=sqrt(max(0.,1.-r*r));
+   vec3 N=vec3(p,z);
+   float f=dot(N,L);
+   vec2 uv=vec2(fract(.54+atan(a.x,z)/6.283185+spin),.5-asin(clamp(a.y,-1.,1.))/3.141593);
+   vec3 base=texture2D(day,uv).rgb;
+   float lit=pow(max(f,0.),.56);
+   float dusk=smoothstep(-.16,.14,f);
+   vec3 col=base*(.055+lit*1.02+.06*dusk);
+   if(kind==1.){
+     float c=texture2D(cloud,vec2(fract(uv.x+.017+spin*.09),uv.y)).r;
+     vec3 lights=texture2D(night,uv).rgb;
+     vec3 sea=base*vec3(.88,1.09,1.42);
+     float water=smoothstep(.04,.22,base.b-base.r);
+     float glint=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),27.)*water;
+     col=mix(sea,vec3(1.),min(1.,c*1.25))*(.029+lit*1.19);
+     col+=vec3(.35,.38,.35)*glint*(1.-c);
+     col+=lights*vec3(1.65,1.25,.76)*(1.-smoothstep(-.24,.04,f))*(1.-c*.74);
+     col+=vec3(.13,.047,.019)*exp(-abs(f)*17.);
+   }
+   float limb=pow(1.-z,3.5);
+   col+=haze*((.045+.16*(1.-z))*lit+(.048+1.2*smoothstep(-.32,.55,f))*limb+.07*dusk*(1.-lit));
+   if(kind==2.)col=vec3(1.,.46,.09)*(.8+base.r*.5)+vec3(.25,.55,.44)*base.g;
+   if(kind==3.){
+     float denom=dot(axis,L);
+     if(abs(denom)>.001){
+       float t=-dot(axis,N)/denom;
+       if(t>0.)col*=1.-.64*profile(length(N+t*L)).a*dusk;
+     }
+   }
+   result=vec4(col,1.);
+ }else if(r<1.09){
+   float daySide=smoothstep(-.4,.6,dot(p/r,L.xy));
+   float intensity=exp((1.-r)*66.)*(.08+.8*daySide);
+   result=vec4(haze*intensity,max(haze.r,max(haze.g,haze.b))*intensity);
  }
- if(kind==2.)col=vec3(1.,.46,.09)*(.8+base.r*.5)+vec3(.25,.55,.44)*base.g;
- gl_FragColor=vec4(col,1.);
+ if(kind==3. && (r>1.||a.y<0.)){
+   vec3 P=vec3(p,-a.y*.95074/.31);
+   vec4 ring=profile(length(P));
+   float t=max(0.,-dot(P,L));
+   float sunlit=smoothstep(.94,1.06,length(P+t*L));
+   ring.rgb*=.22+.78*sunlit;
+   result=vec4(ring.rgb*ring.a,ring.a)+result*(1.-ring.a);
+ }
+ gl_FragColor=result;
 }`
+
+type MapSource = HTMLImageElement | HTMLCanvasElement
+function remember<K, V>(cache: Map<K, V>, key: K, value: V, limit: number, release?: (v: V) => void) {
+  cache.delete(key)
+  cache.set(key, value)
+  if (cache.size > limit) {
+    const oldest = cache.keys().next().value!
+    release?.(cache.get(oldest)!)
+    cache.delete(oldest)
+  }
+  return value
+}
+function createMaps() {
+  const maps = new Map<string, HTMLCanvasElement>()
+  return (id: string, color?: string) => {
+    if (!color) return loadImage(id)
+    let c = maps.get(id)
+    if (!c) {
+      c = document.createElement('canvas')
+      c.width = mapWidth
+      c.height = mapHeight
+      const g = c.getContext('2d')!
+      const image = g.createImageData(c.width, c.height)
+      image.data.set(surfacePixels(id, color))
+      g.putImageData(image, 0, 0)
+    }
+    return remember(maps, id, c, 4)
+  }
+}
+type DrawSphere = (
+  id: string,
+  size: number,
+  rotation: number,
+  light: Vec3,
+  color?: string,
+) => { canvas: HTMLCanvasElement; extent: number } | undefined
 export const images = new Map<string, HTMLImageElement>()
 export function loadImage(id: string) {
-  if (!images.has(id)) {
-    const img = new Image()
-    img.src = window.embedded?.[id] || 'assets/' + id + '.webp'
-    images.set(id, img)
+  let im = images.get(id)
+  if (!im) {
+    im = new Image()
+    im.src = window.embedded?.[id] || 'assets/' + id + '.webp'
   }
-  const im = images.get(id)!
+  remember(images, id, im, 6)
   return im.complete && im.naturalWidth ? im : null
 }
-export function createSphere() {
+export function createSphere(): DrawSphere {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, preserveDrawingBuffer: true })
-  const cache = new Map<HTMLImageElement, WebGLTexture>()
+  const cache = new Map<MapSource, WebGLTexture>()
   if (!gl) return software()
   const program = gl.createProgram()
   if (!program) return software()
@@ -72,42 +162,89 @@ export function createSphere() {
   const loc = (n: string) => gl.getUniformLocation(program, n)
   const spin = loc('spin'),
     tilt = loc('tilt'),
-    kind = loc('kind')
-  const slots = ['day', 'night', 'cloud'].map(loc)
-  return (id: string, size: number, rotation: number) => {
-    const maps = (id === 'earth' ? [id, 'night', 'clouds'] : [id, id, id]).map(loadImage)
-    if (!maps.every((x): x is HTMLImageElement => !!x)) return
-    const width = Math.min(1536, Math.max(64, Math.ceil(size / 64) * 64))
+    kind = loc('kind'),
+    extentLoc = loc('extent'),
+    haze = loc('haze'),
+    lightLoc = loc('light')
+  const source = createMaps()
+  const slots = ['day', 'night', 'cloud', 'bands'].map(loc)
+  let profile: WebGLTexture | null = null
+  let last: string | undefined
+  const fallback = software()
+  const canRenderRings = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= profileWidth
+  let lost = false
+  canvas.addEventListener('webglcontextlost', () => {
+    lost = true
+  })
+  return (id, size, rotation, light, color) => {
+    if (lost || (id === 'saturn' && !canRenderRings)) return fallback(id, size, rotation, light, color)
+    const earth = id === 'earth',
+      saturn = id === 'saturn'
+    const extent = saturn ? ringExtent : air[id] ? 1.09 : 1
+    const width = Math.min(saturn ? 2048 : 1536, Math.max(64, Math.ceil((size * extent) / 64) * 64))
+    const key = id + '-' + width + '-' + Math.floor(rotation * 8192) + '-' + light.join()
+    if (last === key) return { canvas, extent }
+    const maps = [source(id, color)]
+    if (earth) maps.push(loadImage('night'), loadImage('clouds'))
+    if (maps.some((im) => !im)) return
     if (canvas.width !== width) {
       canvas.width = canvas.height = width
       gl.viewport(0, 0, width, width)
     }
-    maps.forEach((im, i) => {
+    maps.forEach((image, i) => {
+      const im = image!
       gl.activeTexture(gl.TEXTURE0 + i)
-      if (!cache.has(im)) {
-        const tex = gl.createTexture()!
-        cache.set(im, tex)
+      let tex = cache.get(im)
+      if (!tex) {
+        tex = gl.createTexture()!
         gl.bindTexture(gl.TEXTURE_2D, tex)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
         gl.generateMipmap(gl.TEXTURE_2D)
-      }
-      gl.bindTexture(gl.TEXTURE_2D, cache.get(im)!)
-      gl.uniform1i(slots[i], i)
+      } else gl.bindTexture(gl.TEXTURE_2D, tex)
+      remember(cache, im, tex, 6, (t) => gl.deleteTexture(t))
     })
+    if (saturn && !profile) {
+      profile = gl.createTexture()
+      gl.activeTexture(gl.TEXTURE0 + 3)
+      gl.bindTexture(gl.TEXTURE_2D, profile)
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        profileWidth,
+        1,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array(ringProfile().buffer),
+      )
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+      gl.generateMipmap(gl.TEXTURE_2D)
+    }
+    slots.forEach((slot, i) => gl.uniform1i(slot, i === 3 ? (saturn ? 3 : 0) : earth ? i : 0))
     gl.uniform1f(spin, rotation)
-    gl.uniform1f(tilt, id === 'earth' ? 0.22 : id === 'saturn' ? -0.28 : 0)
-    gl.uniform1f(kind, id === 'earth' ? 1 : id === 'sun' ? 2 : 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.uniform1f(tilt, earth ? 0.22 : saturn ? -0.28 : 0)
+    gl.uniform1f(kind, earth ? 1 : id === 'sun' ? 2 : saturn ? 3 : 0)
+    gl.uniform1f(extentLoc, extent)
+    gl.uniform3f(haze, ...(air[id] ?? vacuum))
+    gl.uniform3f(lightLoc, ...light)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    return canvas
+    last = key
+    return { canvas, extent }
   }
 }
 // Software path for browsers with GPU acceleration disabled.
-function software() {
-  const textures = new Map<HTMLImageElement, Uint8ClampedArray>(),
-    frames = new Map<string, { w: number; rot: number; c: HTMLCanvasElement; coords: Float32Array }>()
-  function pixels(im: HTMLImageElement) {
+function software(): DrawSphere {
+  const source = createMaps()
+  const textures = new WeakMap<MapSource, Uint8ClampedArray>(),
+    frames = new Map<
+      string,
+      { w: number; rot: number; c: HTMLCanvasElement; coords: Float32Array; data: ImageData }
+    >()
+  function pixels(im: MapSource) {
     if (!textures.has(im)) {
       const c = document.createElement('canvas'),
         g = c.getContext('2d')!
@@ -118,19 +255,21 @@ function software() {
     }
     return textures.get(im)!
   }
-  return (id: string, size: number, rotation: number) => {
-    const im = loadImage(id),
+  return (id, size, rotation, light, color) => {
+    const im = source(id, color),
+      haze = air[id] ?? vacuum,
       earth = id === 'earth',
       n = earth && loadImage('night'),
       cl = earth && loadImage('clouds')
     if (!im || (earth && (!n || !cl))) return
     const w = Math.max(48, Math.min(760, Math.ceil(size / 48) * 48))
     const frame = frames.get(id)
-    if (frame && frame.w === w && Math.abs(rotation - frame.rot) < 0.00053) return frame.c
+    if (frame && frame.w === w && Math.abs(rotation - frame.rot) < 0.00053)
+      return { canvas: frame.c, extent: 1 }
     const c = frame?.c || document.createElement('canvas')
-    c.width = c.height = w
+    if (c.width !== w || c.height !== w) c.width = c.height = w
     const g = c.getContext('2d')!,
-      data = g.createImageData(w, w),
+      data = frame?.w === w ? frame.data : g.createImageData(w, w),
       a = data.data
     const day = pixels(im),
       night = n ? pixels(n) : null,
@@ -147,13 +286,14 @@ function software() {
             y = 1 - (2 * j + 1) / w,
             z = Math.sqrt(1 - x * x - y * y)
           if (!(z >= 0)) continue
-          const f = -x * 0.84 + y * 0.46 + z * 0.34,
+          const f = x * light[0] + y * light[1] + z * light[2],
             k = (j * w + i) * 5
           coords[k] = 1.54 + Math.atan2(x * cs - y * sn, z) / (Math.PI * 2)
           coords[k + 1] = Math.floor((0.5 - Math.asin(y * cs + x * sn) / Math.PI) * im.height) * im.width
-          coords[k + 2] = 0.026 + Math.pow(Math.max(0, f), 0.56) * 1.32
+          coords[k + 2] = (earth ? 0.029 : 0.055) + Math.pow(Math.max(0, f), 0.56) * (earth ? 1.19 : 1.08)
           coords[k + 3] = Math.max(0, Math.min(1, -f * 5))
-          coords[k + 4] = Math.pow(1 - z, 3) * Math.max(0.05, Math.min(1, f + 0.42))
+          coords[k + 4] =
+            Math.pow(1 - z, 3) * Math.max(0.05, Math.min(1, f + 0.42)) + 0.04 * Math.max(0, f)
         }
     }
     for (let k = 0, j = 0; k < coords.length; k += 5, j += 4) {
@@ -172,15 +312,14 @@ function software() {
         if (earth)
           v =
             (v * (0.9 + 0.25 * l) * (1 - cloudiness) + 255 * cloudiness) * coords[k + 2] +
-            night![idx + l] * (1.55 - 0.38 * l) * coords[k + 3] * (1 - cloudiness * 0.7) +
-            coords[k + 4] * (64 + 108 * l)
+            night![idx + l] * (1.55 - 0.38 * l) * coords[k + 3] * (1 - cloudiness * 0.7)
         else if (id !== 'sun') v *= coords[k + 2]
-        a[j + l] = v
+        a[j + l] = v + coords[k + 4] * haze[l] * 300
       }
       a[j + 3] = 255
     }
     g.putImageData(data, 0, 0)
-    frames.set(id, { c, w, coords, rot: rotation })
-    return c
+    remember(frames, id, { c, w, coords, data, rot: rotation }, 3)
+    return { canvas: c, extent: 1 }
   }
 }

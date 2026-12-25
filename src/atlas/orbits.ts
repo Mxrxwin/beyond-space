@@ -48,6 +48,9 @@ export function orbit(id: string, days: number) {
   const [a, e, i, L, p, n] = row.slice(0, 6).map((x, j) => (x + row[j + 6] * t) * (j > 1 ? rad : 1))
   const w = p - n,
     M = (L - p) % (2 * Math.PI)
+  return kepler(a, e, i, n, w, M)
+}
+export function kepler(a: number, e: number, i: number, n: number, w: number, M: number) {
   let E = M
   for (let j = 0; j < 7; j++) E -= (E - e * sin(E) - M) / (1 - e * cos(E))
   function point(u: number): Vec3 {
@@ -71,10 +74,18 @@ export function equatorial(ra: number, dec: number, ly: number) {
   return mult([x, y * cos(k) + z * sin(k), z * cos(k) - y * sin(k)], ly * LY)
 }
 // Low-order lunar orbit. The Galilean moons use mean longitudes and circular radii.
-export function satellite(id: string, days: number, r: number, phase: number, period: number) {
+export function satellite(
+  id: string,
+  days: number,
+  r: number,
+  phase: number,
+  period: number,
+  node = 100.5,
+  inclination = 2.2,
+) {
   const t = days + 1.5,
-    n = (id === 'moon' ? 125.1228 - 0.0529538083 * t : 100.5) * rad
-  const i = (id === 'moon' ? 5.1454 : 2.2) * rad
+    n = (id === 'moon' ? 125.1228 - 0.0529538083 * t : node) * rad
+  const i = (id === 'moon' ? 5.1454 : inclination) * rad
   let a = (phase + (360 * days) / period) * rad,
     e = 0,
     w = 0

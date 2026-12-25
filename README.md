@@ -13,6 +13,14 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Solar System in 0.6
+
+The catalogue includes 22 moons and five dwarf planets. A blue count beside a planet shows how many satellite markers are hidden at the current scale. Click the number to frame the system, or the name to visit the planet. Use the card to select an individual moon even when its marker overlaps another. Try `#saturn-moons`, `#triton`, `#dwarfs`, `#pluto` and `#charon`.
+
+The WebGL globe uses the Sun’s projected direction, a fixed viewing component, atmospheric limb colours and an Earth night map. Saturn and its rings cast shadows on each other. The Canvas fallback uses two cached ring layers and simpler shading. Lighting, rotation rates and procedurally generated surfaces are illustrative. The orbit model is for scale comparisons. See [SOURCES.md](SOURCES.md) for assumptions.
+
+The renderer builds procedural maps on demand and retains four in its map cache. The globe uses at most six cached GPU surface textures and a separate radial ring profile. Eviction releases the old WebGL texture. The software renderer reuses up to three frame buffers.
+
 ## Architecture in 0.5
 
 - `src/atlas/` owns the camera, catalogue, orbital calculations and navigation. The journey controller keeps frame updates outside React and emits interface snapshots on state changes.

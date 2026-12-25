@@ -1,3 +1,4 @@
+import { solarDetail } from './systems.js'
 import type { Body, Catalog, Vec3, Point, PaintState, Language } from '../atlas/types.js'
 import type { Survey } from '../atlas/survey.js'
 import { background, field, glow, singularity, deepField } from './art.js'
@@ -5,7 +6,8 @@ import { createEffects } from './effects.js'
 import { lensExtent } from './optics.js'
 import { AU, LY } from '../atlas/orbits.js'
 import { clamp, project, layer } from '../atlas/camera.js'
-import { createSphere, loadImage } from './sphere.js'
+import { createRings, ringExtent, opacity, saturnRadius } from './rings.js'
+import { createSphere, lighting, loadImage } from './sphere.js'
 
 type Label = { o: Body; x: number; y: number; r: number }
 type Box = { id: string; x: number; y: number; w: number; h: number; r?: never }
@@ -32,6 +34,7 @@ export function renderer(db: Catalog) {
     world = document.querySelector<HTMLCanvasElement>('#world')!
   const g = world.getContext('2d')!,
     sphere = createSphere(),
+    rings = createRings(),
     effects = createEffects(),
     objects = Object.values(db)
   let survey: Survey | undefined, labelEdge: number
@@ -45,7 +48,8 @@ export function renderer(db: Catalog) {
     hits: Hit[] = [],
     boxes: Box[] = [],
     hover: string | undefined
-  const solar = db.solar.children!.slice(0, 9)
+  const solar = db.solar.children!.filter((id) => id === 'sun' || db[id].type === 'planet')
+  let counts = new Map<string, number>()
   const paintSky = () => {
     w = innerWidth
     h = innerHeight
@@ -70,7 +74,15 @@ export function renderer(db: Catalog) {
         continue
       }
       const ds = (x - b.x) ** 2 + (y - b.y) ** 2
-      if (ds >= b.r * b.r) continue
+      if (ds >= b.r * b.r) {
+        if (b.id !== 'saturn' || b.r <= 9 || ds > (b.r * ringExtent) ** 2) continue
+        const dx = x - b.x,
+          dy = y - b.y,
+          c = Math.cos(0.28),
+          s = Math.sin(0.28)
+        if (!opacity((saturnRadius * Math.hypot(dx * c - dy * s, (dy * c + dx * s) / 0.31)) / b.r))
+          continue
+      }
       if (b.r <= 10 && ds < closest) {
         closest = ds
         id = b.id
@@ -94,7 +106,10 @@ export function renderer(db: Catalog) {
     const name = o.names[lang],
       active = hover === o.id
     g.font = (fixed ? '14' : '12') + 'px Helvetica Neue,Arial,sans-serif'
-    const width = g.measureText(name).width + 12
+    const count = counts.get(o.id)
+    const suffix = count ? '+' + count : ''
+    const textWidth = g.measureText(name).width + 12
+    const width = textWidth + (count ? g.measureText(suffix).width + 10 : 0)
     const choices: Point[] = [
       [x + 9 + r, y - 11],
       [x - width - 9 - r, y - 11],
@@ -119,6 +134,7 @@ export function renderer(db: Catalog) {
         continue
       const b = { id: o.id, x: u, y: v, w: width, h: 22 }
       hits.unshift(b)
+      if (count) hits.unshift({ ...b, id: o.satelliteGroup!, x: u + textWidth, w: width - textWidth })
       boxes.push(b)
       g.save()
       g.shadowColor = 'black'
@@ -129,6 +145,10 @@ export function renderer(db: Catalog) {
       g.strokeText(name, u + 6, v + 15)
       g.fillStyle = active ? '#fff' : fixed ? '#d6e0eb' : '#a9b0bc'
       g.fillText(name, u + 6, v + 15)
+      if (count) {
+        g.fillStyle = hover === o.satelliteGroup ? 'white' : '#95d7ff'
+        g.fillText(suffix, u + textWidth + 3, v + 15)
+      }
       g.restore()
       return
     }
@@ -172,34 +192,25 @@ export function renderer(db: Catalog) {
     const sun = o.type === 'star',
       earth = o.id === 'earth'
     if (sun) glow(g, x, y, r * 1.95, o.color, 0.62)
-    if (earth || o.id === 'neptune') {
-      const halo = g.createRadialGradient(x, y, r * 0.99, x, y, r * 1.23)
-      halo.addColorStop(0, '#3a91ff63')
-      halo.addColorStop(0.2, '#2a79eb23')
-      halo.addColorStop(1, '#1662e000')
-      g.fillStyle = halo
-      g.fillRect(x - r * 1.24, y - r * 1.24, r * 2.48, r * 2.48)
-    }
-    function rings(start: number) {
-      g.save()
-      g.translate(x, y)
-      g.rotate(-0.28)
-      for (let i = 0; i < 125; i++) {
-        const rr = r * (1.14 + i * 0.0094)
-        if (i > 83 && i < 91) continue
-        g.strokeStyle = i % 5 ? '#eedab197' : '#b7a17d77'
-        g.lineWidth = r * 0.011
-        g.beginPath()
-        g.ellipse(0, 0, rr, rr * 0.26, 0, start, start + Math.PI)
-        g.stroke()
-      }
-      g.restore()
-    }
-    if (o.id === 'saturn') rings(Math.PI)
-    const img = o.texture && sphere(o.texture, 2 * r * dpr, (time * (earth ? 0.0036 : 0.007)) % 1)
-    if (img) g.drawImage(img, x - r, y - r, 2 * r, 2 * r)
-    else {
-      const gradient = g.createRadialGradient(x - r * 0.42, y - r * 0.43, 0, x, y, r)
+    const model = o.type === 'dwarf' || (o.type === 'moon' && o.id !== 'moon')
+    const light = lighting(project(db.sun.pos, o.pos, 1, 0, 0))
+    const img =
+      o.texture && (!model || r >= 14)
+        ? sphere(
+            o.texture,
+            2 * r * dpr,
+            (time * (earth ? 0.0036 : 0.007)) % 1,
+            light,
+            model ? o.color : undefined,
+          )
+        : undefined
+    const separateRings = o.id === 'saturn' && img?.extent === 1
+    if (separateRings) rings(g, x, y, r, false)
+    if (img) {
+      const size = r * img.extent
+      g.drawImage(img.canvas, x - size, y - size, size * 2, size * 2)
+    } else {
+      const gradient = g.createRadialGradient(x + r * light[0] * 0.6, y - r * light[1] * 0.6, 0, x, y, r)
       gradient.addColorStop(0, '#fffaf1')
       gradient.addColorStop(0.56, o.color)
       gradient.addColorStop(1, sun ? o.color : '#070809')
@@ -208,7 +219,7 @@ export function renderer(db: Catalog) {
       g.arc(x, y, r, 0, 7)
       g.fill()
     }
-    if (o.id === 'saturn') rings(0)
+    if (separateRings) rings(g, x, y, r, true)
   }
   function paint({
     span,
@@ -282,13 +293,7 @@ export function renderer(db: Catalog) {
       solar.slice(span >= 12 * AU ? 5 : 0).forEach((id) => show.add(id))
     if (span >= 12 * AU && span < 380 * AU) show.add('inner')
     if (span >= 380 * AU && span < 180 * LY) show.add('solar')
-    if (span < 0.1 * AU && span < 4.2e7) show.add('moon')
-    if (focus && target && target.type !== 'group' && target.type !== 'shell') show.add(focus)
-    if (target?.parent) show.add(target.parent)
-    if (focus === 'jupiter' || focus === 'galilean' || target?.parent === 'jupiter') {
-      show.add('jupiter')
-      db.galilean.children!.forEach((id) => show.add(id))
-    }
+    counts = solarDetail(db, show, target, span, scale, pos)
     if (focus === 'alpha' || db.alpha.children!.includes(focus ?? ''))
       db.alpha.children!.forEach((id) => show.add(id))
     if (span >= 1 * LY && span < 610 * LY) show.add('alpha')
@@ -314,7 +319,6 @@ export function renderer(db: Catalog) {
     if (focus === 'local' || focus === 'virgo' || focus === 'pleiades')
       target!.children!.forEach((id) => show.add(id))
     if (focus === 'alpha') show.delete('alpha')
-    if (focus === 'galilean') show.delete('galilean')
     if (focus === 'inner') show.delete('inner')
     if (focus === 'solar') show.delete('solar')
     if (focus === 'milky') show.add('solar')
@@ -399,12 +403,11 @@ export function renderer(db: Catalog) {
         diam = (o.type === 'quasar' ? 4e12 * 0.94 : 1392700 * 1.85 * 0.49) * scale
       if (o.id === focus && o.type === 'black') diam *= lensExtent
       let r = diam / 2
-      if (r > h * 2.5 || x + r < 0 || y + r < 0 || x - r > w || y - r > h) continue
+      const bound = o.id === 'saturn' ? r * ringExtent : r
+      if (r > h * 2.5 || x + bound < 0 || y + bound < 0 || x - bound > w || y - bound > h) continue
       const primary =
         o.id === focus ||
         solar.includes(o.id) ||
-        o.id === 'moon' ||
-        o.parent === 'jupiter' ||
         o.type !== 'star' ||
         span < Math.hypot(...o.pos) * 36 ||
         focus === 'alpha'
@@ -421,7 +424,7 @@ export function renderer(db: Catalog) {
       } else body(o, x, y, r, time)
       hits.unshift({ x, y, id: o.id, r: Math.max(9, r) })
       if (!film && r < 0.22 * h && primary && !(o.id === focus && o.children && o.type === 'cluster'))
-        names.push({ o, x, y, r })
+        names.push({ o, x, y, r: Math.max(r, bound) })
     }
     if (!film) {
       const priority = ({ o }: Label) =>

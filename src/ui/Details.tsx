@@ -28,6 +28,7 @@ const topics: Record<string, string> = {
   black: 'universe/black-holes/',
   nebula: 'universe/nebulae/',
   cluster: 'universe/galaxies/',
+  dwarf: 'dwarf-planets/',
   group: 'solar-system/',
   shell: 'solar-system/oort-cloud/facts/',
   cmb: 'universe/',
@@ -36,6 +37,7 @@ const links: Record<string, string> = {
   moon: 'moon/',
   sun: 'sun/',
   earth: 'earth/',
+  dwarfs: 'dwarf-planets/',
   kuiper: 'solar-system/kuiper-belt/',
   near: 'universe/stars/',
   alpha: 'universe/stars/',
@@ -212,7 +214,13 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
     encodeURIComponent((o.wiki || wikiNames[id] || o.names[0]).replaceAll(' ', '_'))
   const src =
     links[id] ||
-    (o.type === 'planet' ? id + '/' : o.type === 'moon' ? 'jupiter/moons/' + id + '/' : topics[o.type])
+    (o.type === 'planet'
+      ? id + '/'
+      : o.type === 'moon' || (o.type === 'group' && o.parent)
+        ? o.parent === 'pluto'
+          ? 'dwarf-planets/pluto/moons/'
+          : o.parent + '/moons/'
+        : topics[o.type])
   const dist = distance(o.pos, db.earth.pos)
   if (o.hip) {
     row('Catalogue', 'Каталог', 'HIP ' + o.hip)
@@ -227,7 +235,7 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
       length(o.d, l),
     )
   if (o.type === 'black') row('Shadow Ø (no spin)', 'Ø тени без вращения', length(o.d * shadowRatio, l))
-  if (o.a) row('Orbit radius (mean)', 'Радиус орбиты', length(o.a, l))
+  if (o.a) row('Semi-major axis', 'Большая полуось', length(o.a, l))
   if (o.period) row('Orbital period', 'Период обращения', format(o.period, l) + tr(' days', ' сут.'))
   if (id === 'earth' || id === 'sun' || id === 'solar' || id === 'cmb')
     row(
@@ -265,7 +273,11 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
     )
   if (o.ra != null && o.dec != null)
     row('RA / Dec (J2000)', 'RA / Dec (J2000)', o.ra.toFixed(3) + '° / ' + o.dec.toFixed(3) + '°')
-  const children = (o.children || []).filter((k) => hyp || k !== 'oort')
+  const children = (
+    o.type === 'moon' && o.parent
+      ? [o.parent, ...(db[o.parent].satelliteGroup ? [db[o.parent].satelliteGroup!] : [])]
+      : o.children || []
+  ).filter((k) => hyp || k !== 'oort')
   const cutout = surveyImage(o)
   const eht = ehtImages[id]
   const img = photo[id],
@@ -306,6 +318,12 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
         'https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/',
         tr('Light bending · NASA', 'Искривление света · NASA'),
       ),
+    )
+  if (o.type === 'moon')
+    more.push(link('https://ssd.jpl.nasa.gov/sats/elem/', 'JPL · ' + tr('Orbits', 'Орбиты')))
+  if (id === 'saturn')
+    more.push(
+      link('https://pds-rings.seti.org/saturn/saturn_rings_table.html', 'PDS · ' + tr('Rings', 'Кольца')),
     )
   if (o.type === 'planet')
     more.push(link('https://ssd.jpl.nasa.gov/planets/approx_pos.html', 'JPL · ' + tr('Orbits', 'Орбиты')))
@@ -360,6 +378,14 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
           {tr(
             'Approximate orbit. Satellite phases are illustrative.',
             'Упрощённая орбита. Фазы спутников показаны условно.',
+          )}
+        </small>
+      )}
+      {(o.type === 'dwarf' || (o.type === 'moon' && id !== 'moon')) && (
+        <small>
+          {tr(
+            'Illustrative surface. Positions and sizes are approximate.',
+            'Поверхность показана условно. Положения и размеры приближённые.',
           )}
         </small>
       )}

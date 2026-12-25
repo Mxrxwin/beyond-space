@@ -5,6 +5,7 @@ export type Language = 0 | 1
 export type TextPair = [string, string]
 export type Kind =
   | 'planet'
+  | 'dwarf'
   | 'moon'
   | 'star'
   | 'galaxy'
@@ -43,6 +44,7 @@ export interface Body {
   extra?: string
   children?: string[]
   parent?: string
+  satelliteGroup?: string
   texture?: string | null
   a?: number
   period?: number

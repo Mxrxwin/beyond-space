@@ -9,6 +9,7 @@ import { AU, add } from '../src/atlas/orbits.js'
 const db = catalog(new Date('2026-12-19T00:00:00Z'))
 function instrument(gl: object | null = null) {
   const stats = {
+    labels: new Map<string, Point>(),
     lines: 0,
     ellipses: 0,
     max: 0,
@@ -19,6 +20,7 @@ function instrument(gl: object | null = null) {
   const brush = new Proxy(
     {
       createRadialGradient: () => ({ addColorStop: noop }),
+      fillText: (s: string, x: number, y: number) => stats.labels.set(s, [x, y]),
       measureText: (s: string) => ({ width: s.length * 7 }),
       ellipse() {
         stats.ellipses++
@@ -148,8 +150,8 @@ test('repeated disk visits share a WebGL surface and upload the lens only once',
 test('the lunar, planetary and Galilean orbits remain visible at their own scales', () => {
   for (const [o, span, count] of [
     [db.earth, camera(0.1).span, 1],
-    [db.inner, 5.6 * AU, 7],
-    [db.solar, camera(0.32).span, 4],
+    [db.inner, 5.6 * AU, 8],
+    [db.solar, camera(0.32).span, 8],
     [db.galilean, focusSpan(db.galilean, db), 4],
   ] as const) {
     const { draw, stats } = instrument()
@@ -167,4 +169,17 @@ test('an arc survives when its parent is outside the viewport', () => {
   assert.ok(pos(db.sun.pos)[1] > 900 || pos(db.sun.pos)[1] < 0 || pos(db.sun.pos)[0] < 0)
   draw(db.earth, 0, span, origin)
   assert.ok(stats.points.some(([x, y]) => Math.hypot(x - 504, y - 429.3) < 1e-6))
+})
+
+test('Saturn, the hidden moon count and the rings have independent hit areas', () => {
+  const { view, draw, stats } = instrument()
+  draw(db.solar, 0, camera(0.32).span)
+  const [x, y] = stats.labels.get('Saturn')!
+  assert.equal(view.hit(x + 2, y - 3), 'saturn')
+  const [u, v] = stats.labels.get('+7')!
+  assert.equal(view.hit(u + 2, v - 3), 'saturn-moons')
+  draw(db.saturn, 0)
+  const r = (900 * db.saturn.d) / (2 * focusSpan(db.saturn, db))
+  assert.equal(view.hit(504 + Math.cos(0.28) * 1.8 * r, 429.3 - Math.sin(0.28) * 1.8 * r), 'saturn')
+  assert.notEqual(view.hit(504, 429.3 - 1.8 * r), 'saturn')
 })

@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 05</div>
+      <div className="eyebrow">Beyond Space · 06</div>
       <h1>BEYOND°</h1>
       <p>
         {tr(
@@ -25,8 +25,8 @@ export function About({ lang }: { lang: Language }) {
       </h3>
       <p>
         {tr(
-          'Background stars, galaxy shapes and filaments are illustrations. The catalogue is a selection. The ruler measures between centres.',
-          'Фоновые звёзды, форма галактик и нити показаны условно. Каталог выборочный. Линейка измеряет расстояния между центрами.',
+          'Lighting, the surfaces of dwarf planets and moons other than our Moon, background stars, galaxy shapes and filaments are illustrations. The catalogue is a selection. The ruler measures between centres.',
+          'Освещение, поверхности карликовых планет и спутников, кроме Луны, фоновые звёзды, форма галактик и нити показаны условно. Каталог выборочный. Линейка измеряет расстояния между центрами.',
         )}
       </p>
       <small>

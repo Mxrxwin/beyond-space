@@ -11,6 +11,10 @@ test('scroll, focus stack, ruler, language, shortcuts and final panel', async ()
   const labels = new Set<string>()
   const brush = new Proxy(
     {
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({
+        data: new Uint8ClampedArray(w * h * 4),
+      }),
       clearRect: () => labels.clear(),
       fillText: (name: string) => labels.add(name),
       createRadialGradient: () => ({ addColorStop: noop }),

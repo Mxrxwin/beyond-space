@@ -1,9 +1,11 @@
 import type { Body, Catalog, Kind, TextPair, Vec3 } from '../atlas/types.js'
 import { messierRows, commonNames } from '../data/messier.js'
-import { orbit, satellite, AU, LY, add, sub, mult, equatorial } from './orbits.js'
+import { systems, dwarfs } from '../data/worlds.js'
+import { kepler, rad, orbit, satellite, AU, LY, add, sub, mult, equatorial } from './orbits.js'
 import { nearby } from '../data/nearby.js'
 export const types: Record<Kind, TextPair> = {
   planet: ['Planet', 'Планета'],
+  dwarf: ['Dwarf planet', 'Карликовая планета'],
   moon: ['Natural satellite', 'Спутник'],
   star: ['Star', 'Звезда'],
   galaxy: ['Galaxy', 'Галактика'],
@@ -322,7 +324,8 @@ export function catalog(date = new Date()) {
       color,
       period,
       parent,
-      texture: id === 'moon' ? id : null,
+      texture: id,
+      wiki: id === 'moon' ? 'Moon' : cap(id) + ' (moon)',
       note: [en, txt],
       ...track,
       pos: add(db[parent].pos, track.pos),
@@ -451,7 +454,7 @@ export function catalog(date = new Date()) {
     'Солнечная система',
     sun,
     62 * AU,
-    ['sun', ...planets.map((p) => p[0]), 'moon', 'galilean', 'kuiper'],
+    ['sun', ...planets.map((p) => p[0]), 'moon', 'galilean', 'dwarfs', 'kuiper'],
     'The Sun binds eight planets, their moons and countless smaller bodies. The orbit of Neptune spans about 60 AU.',
     'Солнце удерживает восемь планет, их спутники и множество малых тел. Поперечник орбиты Нептуна составляет около 60 а.е.',
   )
@@ -481,7 +484,7 @@ export function catalog(date = new Date()) {
     'Пояс Койпера',
     sun,
     100 * AU,
-    [],
+    ['pluto', 'haumea', 'makemake'],
     'A disk of icy bodies extends roughly from 30 to 50 AU. The dots show the belt’s extent.',
     'Ледяные тела распределены в диске примерно от 30 до 50 а.е. Точки показывают границы пояса.',
   )
@@ -547,6 +550,74 @@ export function catalog(date = new Date()) {
     'Реликтовое излучение приходит со всех сторон. Этот свет освободился примерно через 380 тысяч лет после Большого взрыва. За 13,8 млрд лет пространство расширилось, поэтому диаметр наблюдаемой области сегодня около 93 млрд световых лет. Поверхность последнего рассеяния лежит внутри горизонта частиц.',
     'cmb',
   )
+  for (const [id, ru, d, color, period, [a, e, i, n, w, M, epoch], en, txt] of dwarfs) {
+    put({
+      id,
+      names: [cap(id), ru],
+      type: 'dwarf',
+      d,
+      color,
+      period,
+      parent: 'sun',
+      texture: id,
+      note: [en, txt],
+      wiki: id === 'pluto' ? 'Pluto' : cap(id) + ' (dwarf planet)',
+      ...kepler(a, e, i * rad, n * rad, w * rad, ((M + (360 * (days - epoch)) / period) % 360) * rad),
+    })
+  }
+  group(
+    'dwarfs',
+    'Dwarf planets',
+    'Карликовые планеты',
+    sun,
+    200 * AU,
+    dwarfs.map(([id]) => id),
+    'Ceres orbits inside Jupiter’s orbit. The other four worlds orbit beyond Neptune.',
+    'Орбита Цереры лежит внутри орбиты Юпитера. Остальные четыре мира находятся за Нептуном.',
+  )
+  db.dwarfs.wiki = 'Dwarf planet'
+  db.jupiter.satelliteGroup = 'galilean'
+  db.galilean.parent = 'jupiter'
+  for (const [parent, ruParent, node, inclination, rows] of systems) {
+    const primary = db[parent],
+      ids = rows.map(([id]) => id)
+    for (const [id, ru, d, a, period, phase, color, en, txt] of rows) {
+      const track = satellite(id, days, a, phase, id === 'triton' ? -period : period, node, inclination)
+      put({
+        id,
+        names: [cap(id), ru],
+        type: 'moon',
+        d,
+        color,
+        period,
+        parent,
+        texture: id,
+        wiki: cap(id) + ' (moon)',
+        note: [en, txt],
+        ...track,
+        pos: add(primary.pos, track.pos),
+      })
+    }
+    primary.children = ids
+    if (ids.length > 1) {
+      const key = parent + '-moons',
+        title = 'Moons of ' + primary.names[0]
+      group(
+        key,
+        title,
+        'Спутники ' + ruParent,
+        primary.pos,
+        2 * Math.max(...rows.map((row) => row[3])),
+        ids,
+        'Selected moons are shown at their orbital distances. Initial phases and orbital planes are illustrative.',
+        'Показаны избранные спутники и размеры их орбит. Начальные фазы и плоскости орбит условны.',
+      )
+      db[key].parent = parent
+      db[key].wiki = title
+      primary.satelliteGroup = key
+      primary.children = [key, ...ids]
+    }
+  }
   db.earth.children = ['moon']
   db.jupiter.children = ['galilean', ...db.galilean.children!]
   db.milky.children = ['sgr', 'solar', 'orion', 'crab', 'pleiades']

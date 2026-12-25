@@ -137,6 +137,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       show(id)
       return
     }
+    if (!infoOnly && id === focus && o.type === 'group' && o.parent) zoomTarget = 1
     if (!infoOnly && id !== focus) {
       transition()
       if (!focus) {
@@ -185,7 +186,12 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     if (focus) {
       const o = db[focus],
         native = focusSpan(o, db)
-      const min = o.d && ['sun', 'jupiter', 'earth'].includes(focus) ? (o.d * 1.42) / native : 0.7
+      const min =
+        o.type === 'group' && o.parent
+          ? 0.06
+          : o.d && ['sun', 'jupiter', 'earth'].includes(focus)
+            ? (o.d * 1.42) / native
+            : 0.7
       const stellar = o.type === 'star' && focus !== 'sun'
       const max = stellar
         ? Math.max(1000 * LY, Math.hypot(...o.pos) * 0.8) / native
@@ -320,11 +326,10 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       id === 'near' ||
       id === 'web' ||
       id === 'local' ||
-      id === 'inner' ||
-      id === 'kuiper'
+      id === 'inner'
     ) {
       if (focus) home()
-      p = goal = id === 'kuiper' ? 0.37 : stops.find((t) => t[2] === id)![0]
+      p = goal = stops.find((t) => t[2] === id)![0]
       show(id)
     } else visit(id)
   }
