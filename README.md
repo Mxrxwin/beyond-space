@@ -1,10 +1,25 @@
 # BEYOND° · Beyond Space
 
-A desktop atlas that follows a continuous change of scale from Earth to the cosmic microwave background. English and Russian. Built with native JavaScript modules, WebGL, Canvas and Web Audio. No package installation, API keys or database required.
+A desktop atlas that follows a continuous change of scale from Earth to the cosmic microwave background. English and Russian. The interface uses React 19 and strict TypeScript. The renderer uses Canvas and WebGL. No API keys, application server or database are required.
 
 ## Run
 
-Use Node.js 20+ and run `npm run dev`. Open http://127.0.0.1:4173/. Run `npm test` for catalogue, orbital and scale checks. Run `npm run build` for a deployable static directory and a separate portable `dist/Beyond-Space.html`. Exclude the portable file when deploying the modular version. WebP maps are fetched on demand. EHT, NASA and DSS2 sky images require network access.
+Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` and open [the atlas](http://127.0.0.1:4173/).
+
+- `npm run check` checks types across the application, tests and build tools.
+- `npm test` compiles to `.test-build/` and runs the Node test suite.
+- `npm run lint` checks ESLint rules. Use `npm run format:check` to check formatting and `npm run format` to apply it.
+- `npm run build` checks types and creates both builds in `dist/`.
+
+Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
+
+## Architecture in 0.5
+
+- `src/atlas/` owns the camera, catalogue, orbital calculations and navigation. The journey controller keeps frame updates outside React and emits interface snapshots on state changes.
+- `src/render/` draws the map, resolves pointer hits and handles WebGL effects and Canvas fallbacks.
+- `src/data/` contains the numerical catalogues. Keep the compact HIP table out of automatic formatting.
+- `src/ui/` contains React controls, the timeline, ruler, cards and credits. The scale and slider use the animation clock.
+- `scripts/portable.ts` uses Vite to bundle a single offline script and embed its resources.
 
 ## Camera and rendering in 0.4
 

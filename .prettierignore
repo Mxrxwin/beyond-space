@@ -1,0 +1,5 @@
+dist/
+.test-build/
+node_modules/
+src/data/sky-data.ts
+package-lock.json

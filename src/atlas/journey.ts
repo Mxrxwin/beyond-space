@@ -1,0 +1,440 @@
+import { createSurvey, type Survey } from './survey.js'
+import { camera, stops, focusSpan, clamp, flightDuration, flightScene } from './camera.js'
+import { LY, AU } from './orbits.js'
+import type { Catalog, Language, Scene, Point, Measurement } from './types.js'
+import type { renderer } from '../render/render.js'
+
+type Entry = { focus: string | null; panel: string | null; zoom: number }
+export type Journey = ReturnType<typeof createJourney>
+export type Snapshot = ReturnType<Journey['snapshot']>
+
+function preferredLanguage(): Language {
+  try {
+    return localStorage.getItem('language') === 'ru' ? 1 : 0
+  } catch {
+    return 0
+  }
+}
+
+export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
+  let dirty = true,
+    disposed = false
+  function invalidateUI() {
+    dirty = true
+  }
+  let lang = preferredLanguage(),
+    hyp = true,
+    film = false,
+    playing = false,
+    audio: AudioContext | undefined,
+    muted = true
+  let p = 0,
+    goal = 0,
+    focus: string | null = null,
+    panel: string | null = null,
+    stack: Entry[] = [],
+    mouse: Point = [-1, -1],
+    measure: Measurement = [],
+    saved = 0,
+    zoom = 1,
+    zoomTarget = 1
+  let lastPaintTime = performance.now()
+  let previous = performance.now(),
+    flight: { from: Scene; elapsed: number; duration?: number } | null = null,
+    shift = 0,
+    clock = 0,
+    lastLabel = '',
+    lastFrame = 0
+  let scene = { span: camera(0).span, origin: db.earth.pos }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let survey: Survey | undefined, pendingSurvey: Promise<Survey | null> | undefined
+  function loadSurvey() {
+    if (!pendingSurvey)
+      pendingSurvey = import('../data/sky-data.js')
+        .then((data) => {
+          if (disposed) return null
+          survey = createSurvey(
+            data,
+            Object.values(db).filter((o) => o.type === 'star'),
+          )
+          view.useSurvey(survey)
+          if (panel && db[panel]?.type === 'star' && panel !== 'sun') show(panel)
+          return survey
+        })
+        .catch((error) => {
+          console.warn('Additional stars unavailable', error)
+          return null
+        })
+    return pendingSurvey
+  }
+  function resolveObject(id: string) {
+    if (!db[id] && survey && id.startsWith('hip-')) {
+      const star = survey.card(id)
+      if (star) db[id] = star
+    }
+    return db[id]
+  }
+  function route() {
+    const id = panel || focus
+    history.replaceState(
+      null,
+      '',
+      location.protocol === 'file:'
+        ? '#' + (id || '')
+        : location.pathname + location.search + (id ? '#' + id : ''),
+    )
+  }
+  function show(id: string | null) {
+    panel = id
+
+    if (id) {
+      const current = resolveObject(id)
+      if (current?.type === 'star' && id !== 'sun') {
+        if (!survey) loadSurvey()
+        else if (!current.neighbours) {
+          current.neighbours = survey.nearest(current.pos)
+          current.neighbours.forEach(resolveObject)
+        }
+      }
+    }
+    route()
+    invalidateUI()
+  }
+  function transition() {
+    flight = reduce ? null : { from: scene, elapsed: 0 }
+  }
+  function play(on: boolean) {
+    if (on) {
+      if (focus) home()
+      show(null)
+      tool(false)
+      if (p > 0.999) p = goal = 0
+    }
+    playing = on
+    invalidateUI()
+  }
+  function tool(on: boolean) {
+    measure = []
+    measure.active = on
+    if (on) {
+      playing = false
+      show(null)
+    }
+
+    invalidateUI()
+  }
+  function visit(id: string, infoOnly = false) {
+    const o = resolveObject(id)
+    if (!o || (!hyp && id === 'oort')) return
+    if (measure.active) {
+      if (measure.length === 2) measure.length = 0
+      if (!measure.includes(id)) measure.push(id)
+      invalidateUI()
+      return
+    }
+    play(false)
+    if (id === 'solar' && focus && infoOnly) {
+      show(id)
+      return
+    }
+    if (!infoOnly && id !== focus) {
+      transition()
+      if (!focus) {
+        saved = p
+        goal = p
+      }
+      stack.push({ focus, panel, zoom })
+      focus = id
+      zoom = zoomTarget = 1
+    }
+    show(id)
+  }
+  function back() {
+    if (!focus) {
+      show(null)
+      return
+    }
+    const prev = stack.pop()
+    transition()
+    focus = prev?.focus || null
+    zoom = zoomTarget = prev?.zoom || 1
+    if (!focus) p = goal = saved
+    show(prev?.panel || null)
+  }
+  function home() {
+    if (focus) {
+      transition()
+      p = goal = saved
+    }
+    focus = null
+    zoom = zoomTarget = 1
+    stack = []
+    show(null)
+  }
+  function cinematic(v: boolean) {
+    film = v
+    invalidateUI()
+    if (v) {
+      show(null)
+      tool(false)
+    }
+  }
+  function scrub(delta: number) {
+    if (playing) play(false)
+    if (!focus && panel) show(null)
+    if (focus) {
+      const o = db[focus],
+        native = focusSpan(o, db)
+      const min = o.d && ['sun', 'jupiter', 'earth'].includes(focus) ? (o.d * 1.42) / native : 0.7
+      const stellar = o.type === 'star' && focus !== 'sun'
+      const max = stellar
+        ? Math.max(1000 * LY, Math.hypot(...o.pos) * 0.8) / native
+        : focus === 'sun'
+          ? 440
+          : focus === 'earth'
+            ? 80
+            : 32
+      zoomTarget = clamp(zoomTarget * Math.exp(delta * (stellar ? 54 : 27)), min, max)
+    } else goal = clamp(goal + delta)
+  }
+
+  function click(x: number, y: number) {
+    if (film) {
+      cinematic(false)
+      return
+    }
+    const id = view.hit(x, y)
+    if (id) visit(id, id === 'solar' && p < 0.47)
+    else if (panel) show(null)
+  }
+
+  function language() {
+    lang = lang ? 0 : 1
+    try {
+      localStorage.setItem('language', lang ? 'ru' : 'en')
+    } catch {
+      /* Storage can be disabled for local files. */
+    }
+    invalidateUI()
+    if (panel) show(panel)
+  }
+  function hypotheses() {
+    hyp = !hyp
+    if (!hyp && (focus === 'oort' || panel === 'oort')) home()
+    if (!hyp && measure.includes('oort')) tool(false)
+    invalidateUI()
+  }
+
+  function reset() {
+    home()
+    play(false)
+    goal = 0
+    tool(false)
+  }
+
+  function about() {
+    play(false)
+    tool(false)
+    show('about')
+  }
+
+  function seek(v: number) {
+    if (focus) home()
+    if (panel) show(null)
+    play(false)
+    goal = v
+  }
+
+  async function sound() {
+    if (!audio) {
+      audio = new AudioContext()
+      const mix = audio.createGain()
+      mix.gain.value = 0.045
+      mix.connect(audio.destination)
+      for (const [i, f] of [73.42, 110, 146.83, 220.4, 277.18, 329.63].entries()) {
+        const osc = audio.createOscillator(),
+          amp = audio.createGain(),
+          lfo = audio.createOscillator(),
+          mod = audio.createGain()
+        osc.frequency.value = f
+        amp.gain.value = 0.21
+        mod.gain.value = 0.19
+        lfo.frequency.value = 0.025 + i * 0.009
+        lfo.connect(mod).connect(amp.gain)
+        osc.connect(amp).connect(mix)
+        lfo.start()
+        osc.start()
+      }
+    }
+    if (muted) await audio.resume()
+    else await audio.suspend()
+    muted = !muted
+    invalidateUI()
+  }
+
+  function keydown(
+    e: Pick<
+      KeyboardEvent,
+      'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'repeat' | 'preventDefault'
+    >,
+    onSlider = false,
+  ) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.key === 'Escape') {
+      if (film) cinematic(false)
+      else if (measure.active) tool(false)
+      else if (panel) show(null)
+      else back()
+    } else if (['Backspace', 'Delete'].includes(e.key)) {
+      e.preventDefault()
+      back()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      home()
+    } else if (e.key === ' ') {
+      e.preventDefault()
+      if (!e.repeat) play(!playing)
+    } else if (e.code === 'KeyC') cinematic(!film)
+    else if (e.key.startsWith('Arrow') && !onSlider) {
+      e.preventDefault()
+      scrub(['ArrowDown', 'ArrowRight'].includes(e.key) ? 0.018 : -0.018)
+    }
+  }
+  async function deepLink() {
+    const id = location.hash.slice(1)
+    if (/^hip-\d+$/.test(id)) {
+      await loadSurvey()
+      if (disposed || location.hash.slice(1) !== id) return
+      resolveObject(id)
+    }
+    if (!id) return home()
+    if ((!Object.hasOwn(db, id) && id !== 'about') || (id === 'oort' && !hyp)) return
+    if (measure.active) tool(false)
+    if (film) cinematic(false)
+    if (playing) play(false)
+    if (id === 'about') return show(id)
+    if (
+      id === 'cmb' ||
+      id === 'solar' ||
+      id === 'oort' ||
+      id === 'near' ||
+      id === 'web' ||
+      id === 'local' ||
+      id === 'inner' ||
+      id === 'kuiper'
+    ) {
+      if (focus) home()
+      p = goal = id === 'kuiper' ? 0.37 : stops.find((t) => t[2] === id)![0]
+      show(id)
+    } else visit(id)
+  }
+
+  function snapshot() {
+    const cam = camera(p, hyp)
+    return {
+      db,
+      lang,
+      hyp,
+      film,
+      playing,
+      muted,
+      focus,
+      panel,
+      measure: [...measure],
+      measuring: !!measure.active,
+      id: focus || cam.id,
+      step: cam.n,
+      end: !focus && p >= 0.986,
+      hint: p < 0.025 && !focus && !playing,
+    }
+  }
+  function draw(now: number, drawerWidth: number, height: number) {
+    const dt = clamp((now - previous) / 1000, 0, 0.08)
+    previous = now
+    if (playing) {
+      goal = Math.min(1, goal + dt / 105)
+      if (goal === 1) play(false)
+    }
+    const mix = reduce ? 1 : 1 - Math.exp(-dt * 9)
+    if (!pendingSurvey && (p > 0.305 || goal > 0.4)) loadSurvey()
+    zoom *= Math.exp(Math.log(zoomTarget / zoom) * mix)
+    if (Math.abs(zoomTarget - zoom) < 0.0001) zoom = zoomTarget
+    p += (goal - p) * mix
+    if (Math.abs(goal - p) < 0.000025) p = goal
+    const on = panel ? drawerWidth : 0
+    shift += (on - shift) * mix
+    if (Math.abs(on - shift) < 0.2) shift = on
+    const cam = camera(p, hyp),
+      id = focus || cam.id,
+      o = db[id]
+    const span = focus ? focusSpan(o, db) * zoom : cam.span,
+      origin = focus ? o.pos : db.earth.pos
+    if (
+      !dirty &&
+      now - lastFrame < 31 &&
+      !playing &&
+      zoom === zoomTarget &&
+      p === goal &&
+      shift === on &&
+      !flight
+    )
+      return
+    lastFrame = now
+    if (!reduce) clock += clamp((now - lastPaintTime) / 1000, 0, 0.08)
+    lastPaintTime = now
+    const destination = { span, origin }
+    if (flight) {
+      flight.duration ??= flightDuration(flight.from, destination)
+      const progress = flight.elapsed / flight.duration
+      scene = flightScene(flight.from, destination, progress)
+      if (progress >= 1) flight = null
+      else flight.elapsed += dt
+    } else scene = destination
+    view.paint({ ...scene, lang, focus, hyp, p, shift, time: clock, film, mouse, measure, reduce })
+
+    const label = [id, cam.n, p >= 0.986, p < 0.025].join('/')
+    const state = dirty || label !== lastLabel ? snapshot() : null
+    dirty = false
+    lastLabel = label
+    const hidden =
+      (!focus && p >= 0.986) ||
+      !!(focus && !o.d && (o.type === 'quasar' || (o.type === 'star' && scene.span < LY * 0.01)))
+    const km = (scene.span * 125) / height,
+      unit = km >= LY * 0.1 ? LY : km >= AU * 0.1 ? AU : 1
+    const base = unit * 10 ** Math.floor(Math.log10(km / unit))
+    const value = base * (km / base >= 5 ? 5 : km / base >= 2 ? 2 : 1)
+
+    return { state, p, value, width: (value / scene.span) * height, hidden, lang }
+  }
+  function dispose() {
+    disposed = true
+    view.dispose()
+    void audio?.close()
+  }
+  return {
+    snapshot,
+    draw,
+    deepLink,
+    keydown,
+    visit,
+    back,
+    home,
+    cinematic,
+    scrub,
+    click,
+    language,
+    hypotheses,
+    play,
+    reset,
+    tool,
+    about,
+    seek,
+    sound,
+    dispose,
+    close: () => show(null),
+    move: (x: number, y: number) => {
+      mouse = [x, y]
+    },
+    title: () => visit(focus || camera(p, hyp).id, true),
+  }
+}

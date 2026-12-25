@@ -1,16 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catalog } from '../src/catalog.js'
-import { createSurvey } from '../src/survey.js'
-import * as data from '../src/sky-data.js'
-import { focusSpan, project } from '../src/camera.js'
-import { LY, distance } from '../src/orbits.js'
-import { details, surveyImage } from '../src/details.js'
+import { catalog } from '../src/atlas/catalog.js'
+import { createSurvey } from '../src/atlas/survey.js'
+import * as data from '../src/data/sky-data.js'
+import { focusSpan, project } from '../src/atlas/camera.js'
+import { LY, distance } from '../src/atlas/orbits.js'
+import { details } from './card.js'
+import { surveyImage } from '../src/ui/Details.js'
 
 const db = catalog()
 const core = Object.values(db).filter((o) => o.type === 'star')
 const survey = createSurvey(data, core)
-const stars = data.starRows.map(([hip]) => survey.card('hip-' + hip))
+const stars = data.starRows.map(([hip]) => survey.card('hip-' + hip)!)
 test('HIP identifiers, locations, sources and apparent brightness order', () => {
   assert.equal(survey.count, 9481)
   assert.equal(new Set(stars.map((s) => s.hip)).size, stars.length)
@@ -27,7 +28,7 @@ test('HIP identifiers, locations, sources and apparent brightness order', () => 
 test('nearest stars agree with a full 3D distance sort including the original catalogue', () => {
   for (const o of [db.sirius, stars[0], stars[2650]]) {
     const expected = [...core, ...stars]
-      .map((s) => [s.id, distance(s.pos, o.pos)])
+      .map((s) => [s.id, distance(s.pos, o.pos)] as const)
       .filter(([, d]) => d > 0)
       .sort((a, b) => a[1] - b[1])
       .slice(0, 4)
@@ -55,22 +56,17 @@ test('Messier estimates use the reported range, and DSS2 links target the select
   const extended = Object.values(db).filter((o) => o.number)
   assert.equal(extended.length, 99)
   for (const o of extended) {
+    assert.ok(o.high != null && o.low != null)
     assert.ok(o.high >= o.low && o.low > 0 && o.d > 0, o.id)
     assert.ok(Math.abs(Math.hypot(...o.pos) / LY - (o.low + o.high) / 2) < 1e-6)
-    const url = new URL(surveyImage(o))
+    const url = new URL(surveyImage(o)!)
     assert.equal(Number(url.searchParams.get('ra')), o.ra)
     assert.equal(Number(url.searchParams.get('dec')), o.dec)
     assert.equal(url.searchParams.get('hips'), 'CDS/P/DSS2/color')
   }
-  assert.match(
-    details(db['messier-7'], db, 0, () => '', true),
-    /Distance range/,
-  )
-  assert.match(
-    details(stars[0], db, 1, () => '', true),
-    /SIMBAD · HIP 30438/,
-  )
-  assert.ok(Number(new URL(surveyImage(stars[0])).searchParams.get('fov')) > 3)
+  assert.match(details(db['messier-7'], db, 0), /Distance range/)
+  assert.match(details(stars[0], db, 1), /SIMBAD · HIP 30438/)
+  assert.ok(Number(new URL(surveyImage(stars[0])!).searchParams.get('fov')) > 3)
 })
 test('cluster members fit beside the drawer at desktop resolutions', () => {
   for (const id of ['virgo', 'pleiades', 'andromeda', 'bode', 'galilean', 'alpha']) {
@@ -81,7 +77,7 @@ test('cluster members fit beside the drawer at desktop resolutions', () => {
       [1920, 1080],
     ]) {
       const w = width - Math.max(384, width * 0.3)
-      for (const child of o.children) {
+      for (const child of o.children!) {
         const [x, y] = project(db[child].pos, o.pos, h / focusSpan(o, db), w / 2, h * 0.477)
         assert.ok(x > 12 && x < w - 12 && y > h * 0.117 && y < h - 110, child)
       }

@@ -1,8 +1,10 @@
-import { shadowRatio } from './optics.js'
-import { morphologies } from './messier.js'
-import { types } from './catalog.js'
-import { distance, LY, AU } from './orbits.js'
-const wikiNames = {
+import type { Body, Catalog, TextPair, Language } from '../atlas/types.js'
+import { Icon } from './Icon.js'
+import { shadowRatio } from '../render/optics.js'
+import { morphologies } from '../data/messier.js'
+import { types } from '../atlas/catalog.js'
+import { distance, LY, AU } from '../atlas/orbits.js'
+const wikiNames: Record<string, string> = {
   solar: 'Solar System',
   inner: 'Terrestrial planet',
   sgr: 'Sagittarius A*',
@@ -19,7 +21,7 @@ const wikiNames = {
   pleiades: 'Pleiades',
 }
 const nasa = 'https://science.nasa.gov/'
-const topics = {
+const topics: Record<string, string> = {
   star: 'universe/stars/',
   galaxy: 'universe/galaxies/',
   quasar: 'universe/galaxies/types/',
@@ -30,7 +32,7 @@ const topics = {
   shell: 'solar-system/oort-cloud/facts/',
   cmb: 'universe/',
 }
-const links = {
+const links: Record<string, string> = {
   moon: 'moon/',
   sun: 'sun/',
   earth: 'earth/',
@@ -41,8 +43,8 @@ const links = {
   web: 'universe/galaxies/',
   galilean: 'jupiter/moons/',
 }
-const ehtImages = { sgr: 'eso2208-eht-mwa', m87star: 'eso1907a' }
-const photo = {
+const ehtImages: Record<string, string> = { sgr: 'eso2208-eht-mwa', m87star: 'eso1907a' }
+const photo: Record<string, string> = {
   earth: 'AS17-148-22727',
   moon: 'AS11-44-6550',
   jupiter: 'PIA02873',
@@ -60,11 +62,11 @@ const photo = {
 const formats = ['en-US', 'ru-RU'].map(
   (locale) => new Intl.NumberFormat(locale, { maximumSignificantDigits: 4 }),
 )
-export function format(n, l) {
+export function format(n: number, l: Language) {
   return formats[l].format(n)
 }
-export function length(km, l) {
-  const units =
+export function length(km: number, l: Language) {
+  const units: [number, string, string] =
     km >= 1e9 * LY
       ? [LY * 1e9, 'B ly', 'млрд св. лет']
       : km >= 1e6 * LY
@@ -76,9 +78,9 @@ export function length(km, l) {
             : [1, 'km', 'км']
   return format(km / units[0], l) + ' ' + units[1 + l]
 }
-function travel(km, l) {
-  let t = km / 299792.458
-  let [s, a, b] =
+function travel(km: number, l: Language) {
+  const t = km / 299792.458
+  const [s, a, b]: [number, string, string] =
     t >= 31557600
       ? [31557600, 'yr', 'лет']
       : t >= 86400
@@ -90,7 +92,7 @@ function travel(km, l) {
             : [1, 's', 'с']
   return format(t / s, l) + ' ' + [a, b][l]
 }
-const notes = {
+const notes: Record<string, TextPair> = {
   milky: [
     'Our Sun orbits in a spiral arm about 26,700 light-years from the centre. The view from outside the disk is a reconstruction.',
     'Солнце находится в спиральном рукаве, примерно в 26 700 световых лет от центра. Вид диска со стороны реконструирован.',
@@ -136,7 +138,7 @@ const notes = {
     'Положение основано на направлении и оценке расстояния до источника. Цвет передаёт его спектральный класс.',
   ],
 }
-const morphologyNotes = {
+const morphologyNotes: Record<string, TextPair> = {
   globular: [
     'Gravity binds a dense, roughly spherical collection of stars. The core appears brighter because more stars overlap along our line of sight.',
     'Гравитация удерживает звёзды в плотном шаре. Ближе к центру вдоль луча зрения попадает больше звёзд, поэтому ядро кажется ярче.',
@@ -158,7 +160,7 @@ const morphologyNotes = {
     'Через просвет в пыли видны звёзды Млечного Пути на разных расстояниях. На карте указана условная дистанция.',
   ],
 }
-export function surveyImage(o) {
+export function surveyImage(o: Body) {
   if (
     !Number.isFinite(o.ra) ||
     !Number.isFinite(o.dec) ||
@@ -185,14 +187,26 @@ export function surveyImage(o) {
     '&format=jpg'
   )
 }
-export function details(o, db, l, icon, hyp) {
-  const tr = (a, b) => [a, b][l],
-    id = o.id,
-    name = o.names[l],
-    rows = []
-  const row = (a, b, val) => rows.push('<div><dt>' + tr(a, b) + '</dt><dd>' + val + '</dd></div>')
-  const link = (url, title) =>
-    '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + title + icon('arrow') + '</a>'
+
+export interface DetailProps {
+  o: Body
+  db: Catalog
+  l: Language
+  hyp: boolean
+  visit: (id: string) => void
+}
+export function Details({ o, db, l, hyp, visit }: DetailProps) {
+  const tr = (a: string, b: string) => (l ? b : a)
+  const { id } = o
+  const name = o.names[l]
+  const rows: TextPair[] = []
+  const row = (a: string, b: string, val: string) => rows.push([tr(a, b), val])
+  const link = (url: string, title: string) => (
+    <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+      {title}
+      <Icon name="arrow" />
+    </a>
+  )
   const wiki =
     'https://en.wikipedia.org/wiki/' +
     encodeURIComponent((o.wiki || wikiNames[id] || o.names[0]).replaceAll(' ', '_'))
@@ -202,7 +216,7 @@ export function details(o, db, l, icon, hyp) {
   const dist = distance(o.pos, db.earth.pos)
   if (o.hip) {
     row('Catalogue', 'Каталог', 'HIP ' + o.hip)
-    row('Constellation', 'Созвездие', o.constellation.replaceAll('_', ' '))
+    row('Constellation', 'Созвездие', o.constellation!.replaceAll('_', ' '))
   }
   if (o.mag != null) row('Apparent magnitude', 'Видимая звёздная величина', format(o.mag, l))
   if (o.arcmin) row('Angular size', 'Угловой размер', format(o.arcmin, l) + '′')
@@ -228,29 +242,30 @@ export function details(o, db, l, icon, hyp) {
   if (id === 'oort')
     row('Estimated extent', 'Оценка границ', tr('5,000–100,000 AU', '5 000–100 000 а.е.'))
   if (dist && o.type !== 'group' && o.type !== 'shell' && id !== 'cmb') {
-    if (o.high > o.low)
+    if (o.high != null && o.low != null && o.high > o.low)
       row('Distance range', 'Диапазон расстояний', length(o.low * LY, l) + ' – ' + length(o.high * LY, l))
     else row('From Earth', 'От Земли', length(dist, l))
     if (dist < 1e8 * LY)
-      row('Light travel time', 'Свет в пути', (o.high > o.low ? '≈ ' : '') + travel(dist, l))
+      row(
+        'Light travel time',
+        'Свет в пути',
+        (o.high != null && o.low != null && o.high > o.low ? '≈ ' : '') + travel(dist, l),
+      )
   }
   if (o.extra)
     row(
-      ...(o.type === 'black'
+      ...((o.type === 'black'
         ? ['Mass', 'Масса']
         : id === 'sun'
           ? ['Temperature', 'Температура']
           : o.type === 'star'
             ? ['Spectral class', 'Спектр']
-            : ['Designation / z', 'Обозначение / z']),
+            : ['Designation / z', 'Обозначение / z']) as TextPair),
       o.extra,
     )
-  if (Number.isFinite(o.ra))
+  if (o.ra != null && o.dec != null)
     row('RA / Dec (J2000)', 'RA / Dec (J2000)', o.ra.toFixed(3) + '° / ' + o.dec.toFixed(3) + '°')
   const children = (o.children || []).filter((k) => hyp || k !== 'oort')
-  const list = children
-    .map((k) => '<button data-object="' + k + '">' + db[k].names[l] + icon('arrow') + '</button>')
-    .join('')
   const cutout = surveyImage(o)
   const eht = ehtImages[id]
   const img = photo[id],
@@ -262,122 +277,140 @@ export function details(o, db, l, icon, hyp) {
           : eht
             ? 'https://cdn.eso.org/images/screen/' + eht + '.jpg'
             : cutout
-  let pic = srcImage
-    ? '<figure><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="' +
-      name +
-      '" src="' +
-      ((id === 'cmb' && window.embedded?.cmb) || srcImage) +
-      '"><figcaption>' +
-      (eht
-        ? tr('Radio image · EHT Collaboration / ESO', 'Радиоизображение · EHT Collaboration / ESO')
-        : cutout
-          ? tr('Sky field · DSS2 / STScI · CDS', 'Участок неба · DSS2 / STScI · CDS')
-          : img
-            ? 'NASA · ' + img
-            : 'ESA / Planck Collaboration · CC BY-SA 3.0 IGO') +
-      '</figcaption></figure>'
-    : ''
-  let more =
+  const more = [
     id === 'cmb'
       ? link('https://www.esa.int/media/planck-cmb-black-background-en-375064', 'ESA / Planck')
       : img
         ? link('https://images.nasa.gov/details/' + img, 'NASA · ' + img)
-        : ''
-  if (cutout) more += link(cutout, tr('DSS2 sky image', 'Снимок DSS2'))
+        : null,
+  ]
+  if (cutout) more.push(link(cutout, tr('DSS2 sky image', 'Снимок DSS2')))
   if (o.hip)
-    more += link(
-      'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP%20' + o.hip,
-      'SIMBAD · HIP ' + o.hip,
+    more.push(
+      link('https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP%20' + o.hip, 'SIMBAD · HIP ' + o.hip),
     )
   if (o.number)
-    more += link(
-      'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/',
-      'Hubble · Messier',
+    more.push(
+      link(
+        'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/',
+        'Hubble · Messier',
+      ),
     )
   if (eht)
-    more +=
+    more.push(
       link(
         'https://www.eso.org/public/images/' + eht + '/',
         tr('Original image · EHT / ESO', 'Оригинал · EHT / ESO'),
-      ) +
+      ),
       link(
         'https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/',
         tr('Light bending · NASA', 'Искривление света · NASA'),
-      )
+      ),
+    )
   if (o.type === 'planet')
-    more += link('https://ssd.jpl.nasa.gov/planets/approx_pos.html', 'JPL · ' + tr('Orbits', 'Орбиты'))
+    more.push(link('https://ssd.jpl.nasa.gov/planets/approx_pos.html', 'JPL · ' + tr('Orbits', 'Орбиты')))
+
+  const source = id === 'cmb' ? globalThis.window?.embedded?.cmb || srcImage : srcImage
   return (
-    '<div class="eyebrow">' +
-    (morphologies[o.morph] || types[o.type])[l] +
-    '</div><h1>' +
-    name +
-    '</h1>' +
-    pic +
-    '<p>' +
-    (o.note || morphologyNotes[o.morph] || notes[id] || notes[o.type])[l] +
-    '</p><dl>' +
-    rows.join('') +
-    '</dl>' +
-    (o.type === 'black'
-      ? '<small>' +
-        tr(
-          'The model assumes no spin. Lensing makes the shadow wider than the horizon. Disk angle and brightness are illustrative.',
-          'В модели чёрная дыра не вращается. Из-за искривления света тень шире горизонта событий. Наклон и яркость диска показаны условно.',
-        ) +
-        '</small>'
-      : '') +
-    (o.type === 'moon'
-      ? '<small>' +
-        tr(
-          'Approximate orbit. Satellite phases are illustrative.',
-          'Упрощённая орбита. Фазы спутников показаны условно.',
-        ) +
-        '</small>'
-      : '') +
-    (o.high > o.low
-      ? '<small>' +
-        tr(
-          'The map uses the midpoint of the reported range.',
-          'На карте использована середина диапазона.',
-        ) +
-        '</small>'
-      : '') +
-    (o.type === 'star' && !o.d
-      ? '<small>' +
-        tr(
-          'Illustrative size. The catalogue does not provide a radius here.',
-          'Размер показан условно. В этой выборке нет радиуса звезды.',
-        ) +
-        '</small>'
-      : '') +
-    (o.neighbours?.length
-      ? '<h3>' +
-        tr('Nearby in this catalogue', 'Рядом в каталоге') +
-        '</h3>' +
-        o.neighbours
-          .map(
-            (k) =>
-              '<button data-object="' +
-              k +
-              '">' +
-              db[k].names[l] +
-              '<small>' +
-              length(distance(o.pos, db[k].pos), l) +
-              '</small></button>',
+    <>
+      <div className="eyebrow">{(o.morph ? morphologies[o.morph] : types[o.type])[l]}</div>
+      <h1>{name}</h1>
+      {source && (
+        <figure>
+          <img
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            alt={name}
+            src={source}
+            onError={(e) => {
+              if (e.currentTarget.parentElement) e.currentTarget.parentElement.hidden = true
+            }}
+          />
+          <figcaption>
+            {eht
+              ? tr('Radio image · EHT Collaboration / ESO', 'Радиоизображение · EHT Collaboration / ESO')
+              : cutout
+                ? tr('Sky field · DSS2 / STScI · CDS', 'Участок неба · DSS2 / STScI · CDS')
+                : img
+                  ? 'NASA · ' + img
+                  : 'ESA / Planck Collaboration · CC BY-SA 3.0 IGO'}
+          </figcaption>
+        </figure>
+      )}
+      <p>{(o.note || morphologyNotes[o.morph ?? ''] || notes[id] || notes[o.type])[l]}</p>
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {o.type === 'black' && (
+        <small>
+          {tr(
+            'The model assumes no spin. Lensing makes the shadow wider than the horizon. Disk angle and brightness are illustrative.',
+            'В модели чёрная дыра не вращается. Из-за искривления света тень шире горизонта событий. Наклон и яркость диска показаны условно.',
+          )}
+        </small>
+      )}
+      {o.type === 'moon' && (
+        <small>
+          {tr(
+            'Approximate orbit. Satellite phases are illustrative.',
+            'Упрощённая орбита. Фазы спутников показаны условно.',
+          )}
+        </small>
+      )}
+      {o.high != null && o.low != null && o.high > o.low && (
+        <small>
+          {tr(
+            'The map uses the midpoint of the reported range.',
+            'На карте использована середина диапазона.',
+          )}
+        </small>
+      )}
+      {o.type === 'star' && !o.d && (
+        <small>
+          {tr(
+            'Illustrative size. The catalogue does not provide a radius here.',
+            'Размер показан условно. В этой выборке нет радиуса звезды.',
+          )}
+        </small>
+      )}
+
+      {!!o.neighbours?.length && (
+        <>
+          <h3>{tr('Nearby in this catalogue', 'Рядом в каталоге')}</h3>
+          {o.neighbours.map((k) => (
+            <button key={k} data-object={k} onClick={() => visit(k)}>
+              {db[k].names[l]}
+              <small>{length(distance(o.pos, db[k].pos), l)}</small>
+            </button>
+          ))}
+        </>
+      )}
+      {!!children.length && (
+        <>
+          <h3>{tr('Explore', 'Исследовать')}</h3>
+          {children.map((k) => (
+            <button key={k} data-object={k} onClick={() => visit(k)}>
+              {db[k].names[l]}
+              <Icon name="arrow" />
+            </button>
+          ))}
+        </>
+      )}
+      <h3>{tr('Sources', 'Источники')}</h3>
+      {link(nasa + src, 'NASA')}
+      {more}
+      {o.hip
+        ? link(
+            'https://en.wikipedia.org/wiki/List_of_stars_in_' + encodeURIComponent(o.constellation!),
+            'Wikipedia · ' + o.constellation!.replaceAll('_', ' '),
           )
-          .join('')
-      : '') +
-    (list ? '<h3>' + tr('Explore', 'Исследовать') + '</h3>' + list : '') +
-    '<h3>' +
-    tr('Sources', 'Источники') +
-    '</h3>' +
-    link(nasa + src, 'NASA') +
-    more +
-    (o.hip
-      ? link(
-          'https://en.wikipedia.org/wiki/List_of_stars_in_' + encodeURIComponent(o.constellation),
-          'Wikipedia · ' + o.constellation.replaceAll('_', ' '),
-        )
-      : link(wiki, 'Wikipedia'))
+        : link(wiki, 'Wikipedia')}
+    </>
   )
 }

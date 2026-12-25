@@ -1,5 +1,5 @@
 // J2000, distances in light years, angles in degrees. Provenance in SOURCES.md.
-export const nearby = [
+export const nearby: [string, number, number, number, string][] = [
   ['Proxima Centauri', 4.2465, 217.429167, -62.679444, 'M5.5Ve'],
   ['Alpha Centauri A', 4.3441, 219.9021, -60.8339, 'G2V'],
   ['Alpha Centauri B', 4.3441, 219.89625, -60.83722, 'K1V'],

@@ -33,27 +33,29 @@ void main(){
  if(kind==2.)col=vec3(1.,.46,.09)*(.8+base.r*.5)+vec3(.25,.55,.44)*base.g;
  gl_FragColor=vec4(col,1.);
 }`
-export const images = new Map()
-export function loadImage(id) {
+export const images = new Map<string, HTMLImageElement>()
+export function loadImage(id: string) {
   if (!images.has(id)) {
-    let img = new Image()
+    const img = new Image()
     img.src = window.embedded?.[id] || 'assets/' + id + '.webp'
     images.set(id, img)
   }
-  const im = images.get(id)
+  const im = images.get(id)!
   return im.complete && im.naturalWidth ? im : null
 }
 export function createSphere() {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, preserveDrawingBuffer: true })
-  const cache = new Map()
+  const cache = new Map<HTMLImageElement, WebGLTexture>()
   if (!gl) return software()
   const program = gl.createProgram()
+  if (!program) return software()
   for (const [kind, code] of [
     [gl.VERTEX_SHADER, vertex],
     [gl.FRAGMENT_SHADER, fragment],
-  ]) {
+  ] as const) {
     const s = gl.createShader(kind)
+    if (!s) return software()
     gl.shaderSource(s, code)
     gl.compileShader(s)
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return software()
@@ -67,15 +69,15 @@ export function createSphere() {
   const p = gl.getAttribLocation(program, 'p')
   gl.enableVertexAttribArray(p)
   gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0)
-  const loc = (n) => gl.getUniformLocation(program, n)
+  const loc = (n: string) => gl.getUniformLocation(program, n)
   const spin = loc('spin'),
     tilt = loc('tilt'),
     kind = loc('kind')
   const slots = ['day', 'night', 'cloud'].map(loc)
-  return (id, size, rotation) => {
+  return (id: string, size: number, rotation: number) => {
     const maps = (id === 'earth' ? [id, 'night', 'clouds'] : [id, id, id]).map(loadImage)
-    if (maps.some((x) => !x)) return
-    let width = Math.min(1536, Math.max(64, Math.ceil(size / 64) * 64))
+    if (!maps.every((x): x is HTMLImageElement => !!x)) return
+    const width = Math.min(1536, Math.max(64, Math.ceil(size / 64) * 64))
     if (canvas.width !== width) {
       canvas.width = canvas.height = width
       gl.viewport(0, 0, width, width)
@@ -83,14 +85,14 @@ export function createSphere() {
     maps.forEach((im, i) => {
       gl.activeTexture(gl.TEXTURE0 + i)
       if (!cache.has(im)) {
-        const tex = gl.createTexture()
+        const tex = gl.createTexture()!
         cache.set(im, tex)
         gl.bindTexture(gl.TEXTURE_2D, tex)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
         gl.generateMipmap(gl.TEXTURE_2D)
       }
-      gl.bindTexture(gl.TEXTURE_2D, cache.get(im))
+      gl.bindTexture(gl.TEXTURE_2D, cache.get(im)!)
       gl.uniform1i(slots[i], i)
     })
     gl.uniform1f(spin, rotation)
@@ -103,20 +105,20 @@ export function createSphere() {
 }
 // Software path for browsers with GPU acceleration disabled.
 function software() {
-  const textures = new Map(),
-    frames = new Map()
-  function pixels(im) {
+  const textures = new Map<HTMLImageElement, Uint8ClampedArray>(),
+    frames = new Map<string, { w: number; rot: number; c: HTMLCanvasElement; coords: Float32Array }>()
+  function pixels(im: HTMLImageElement) {
     if (!textures.has(im)) {
-      let c = document.createElement('canvas'),
-        g = c.getContext('2d')
+      const c = document.createElement('canvas'),
+        g = c.getContext('2d')!
       c.width = im.width
       c.height = im.height
       g.drawImage(im, 0, 0)
       textures.set(im, g.getImageData(0, 0, c.width, c.height).data)
     }
-    return textures.get(im)
+    return textures.get(im)!
   }
-  return (id, size, rotation) => {
+  return (id: string, size: number, rotation: number) => {
     const im = loadImage(id),
       earth = id === 'earth',
       n = earth && loadImage('night'),
@@ -125,19 +127,19 @@ function software() {
     const w = Math.max(48, Math.min(760, Math.ceil(size / 48) * 48))
     const frame = frames.get(id)
     if (frame && frame.w === w && Math.abs(rotation - frame.rot) < 0.00053) return frame.c
-    let c = frame?.c || document.createElement('canvas')
+    const c = frame?.c || document.createElement('canvas')
     c.width = c.height = w
-    let g = c.getContext('2d'),
+    const g = c.getContext('2d')!,
       data = g.createImageData(w, w),
       a = data.data
     const day = pixels(im),
-      night = earth && pixels(n),
-      cloud = earth && pixels(cl)
+      night = n ? pixels(n) : null,
+      cloud = cl ? pixels(cl) : null
     const angle = earth ? 0.22 : id === 'saturn' ? -0.28 : 0,
       cs = Math.cos(angle),
       sn = Math.sin(angle)
     let coords = frame?.coords
-    if (!coords || frame.w !== w) {
+    if (!coords || frame?.w !== w) {
       coords = new Float32Array(w * w * 5)
       for (let j = 0; j < w; j++)
         for (let i = 0; i < w; i++) {
@@ -156,12 +158,13 @@ function software() {
     }
     for (let k = 0, j = 0; k < coords.length; k += 5, j += 4) {
       if (!coords[k]) continue
-      let u = (coords[k] + rotation) % 1,
+      const u = (coords[k] + rotation) % 1,
         idx = 4 * (coords[k + 1] + Math.floor(u * im.width))
-      let cloudiness = earth
+      const cloudiness = earth
         ? Math.min(
             1,
-            cloud[4 * (coords[k + 1] + Math.floor(((u + 0.017 + rotation * 0.09) % 1) * im.width))] / 206,
+            cloud![4 * (coords[k + 1] + Math.floor(((u + 0.017 + rotation * 0.09) % 1) * im.width))] /
+              206,
           )
         : 0
       for (let l = 0; l < 3; l++) {
@@ -169,7 +172,7 @@ function software() {
         if (earth)
           v =
             (v * (0.9 + 0.25 * l) * (1 - cloudiness) + 255 * cloudiness) * coords[k + 2] +
-            night[idx + l] * (1.55 - 0.38 * l) * coords[k + 3] * (1 - cloudiness * 0.7) +
+            night![idx + l] * (1.55 - 0.38 * l) * coords[k + 3] * (1 - cloudiness * 0.7) +
             coords[k + 4] * (64 + 108 * l)
         else if (id !== 'sun') v *= coords[k + 2]
         a[j + l] = v

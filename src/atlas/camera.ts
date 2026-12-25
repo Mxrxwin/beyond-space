@@ -1,6 +1,7 @@
-import { lensExtent } from './optics.js'
+import type { Body, Catalog, Vec3, Scene, Point } from '../atlas/types.js'
+import { lensExtent } from '../render/optics.js'
 import { AU, LY, distance } from './orbits.js'
-export const stops = [
+export const stops: [number, number, string][] = [
   [0, 20700, 'earth'],
   [0.1, 1.28e6, 'earth'],
   [0.21, 5.6 * AU, 'inner'],
@@ -13,10 +14,11 @@ export const stops = [
   [0.9, 1.9e9 * LY, 'web'],
   [1, 123e9 * LY, 'cmb'],
 ]
-export function camera(p, hyp = true) {
+export function camera(p: number, hyp = true) {
   const n = stops.findLastIndex(([t]) => p >= t)
-  let [t, a, id] = stops[n],
+  const [t, a, initial] = stops[n],
     [end, b] = stops[n + 1] || [2, a]
+  let id = initial
   const span = a * (b / a) ** ((p - t) / (end - t))
   if (p > 0.15 && p < 0.26) id = 'inner'
   if (p >= 0.26 && p < 0.363) id = 'solar'
@@ -28,11 +30,11 @@ export function camera(p, hyp = true) {
   if (p >= 0.986) id = 'cmb'
   return { span, id, n }
 }
-export function focusSpan(o, db) {
+export function focusSpan(o: Body, db: Catalog) {
   if (o.id === 'alpha' || o.id === 'galilean')
-    return 3.1 * Math.max(...o.children.map((id) => distance(o.pos, db[id].pos)))
+    return 3.1 * Math.max(...(o.children ?? []).map((id) => distance(o.pos, db[id].pos)))
   if (['pleiades', 'virgo', 'andromeda', 'bode'].includes(o.id))
-    return Math.max(o.d * 1.85, ...o.children.map((id) => 3.1 * distance(o.pos, db[id].pos)))
+    return Math.max(o.d * 1.85, ...(o.children ?? []).map((id) => 3.1 * distance(o.pos, db[id].pos)))
   if (o.id === 'jupiter') return o.d * 1.88
   if (o.id === 'earth') return o.d * 1.8
   if (o.id === 'sun') return o.d * 2.1
@@ -41,32 +43,32 @@ export function focusSpan(o, db) {
   if (o.type === 'black') return o.d * lensExtent
   return (o.d || 1392700) * (o.type === 'group' ? 1.65 : 1.85)
 }
-export function project(point, origin, scale, x, y) {
+export function project(point: Vec3, origin: Vec3, scale: number, x: number, y: number): Point {
   const a = (point[0] - origin[0]) * scale,
     b = (point[1] - origin[1]) * scale,
     c = (point[2] - origin[2]) * scale
   return [x + a * 0.95106 - b * 0.30902, y - (b * 0.95106 + a * 0.30902) * 0.73 - c * 0.68345]
 }
-export const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n))
+export const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n))
 
-function flightPeak(from, to, separation) {
+function flightPeak(from: Scene, to: Scene, separation: number) {
   // Leave more room for sideways motion when many decades of zoom
   // compress the crossing into a few frames.
   const widest = Math.max(from.span, to.span, 2 * separation)
   const decades = Math.log10(widest / from.span) + Math.log10(widest / to.span)
   const crossing = separation * (2 + 0.18 * Math.max(0, decades - 4))
-  return Math.max(widest, Math.min(stops.at(-1)[1], crossing))
+  return Math.max(widest, Math.min(stops[stops.length - 1][1], crossing))
 }
 
 // Measure zoom in log space. A short hop between moons should take less
 // time than crossing the Galaxy, even when the two targets are equally large.
-export function flightDuration(from, to) {
+export function flightDuration(from: Scene, to: Scene) {
   const peak = flightPeak(from, to, distance(from.origin, to.origin))
   const zoom = Math.log(peak / from.span) + Math.log(peak / to.span)
   return Math.min(2.2, 0.5 + 0.19 * Math.sqrt(zoom))
 }
 
-export function flightScene(from, to, progress) {
+export function flightScene(from: Scene, to: Scene, progress: number): Scene {
   if (progress <= 0) return from
   if (progress >= 1) return to
   const t = progress * progress * (3 - 2 * progress)
@@ -86,10 +88,10 @@ export function flightScene(from, to, progress) {
   const end = forward ? to : from
   const u = forward ? t : 1 - t
   const fraction = a + b === 0 ? u : (Math.sinh((a + b) * u) / Math.sinh(a + b)) * (span / end.span)
-  const origin = start.origin.map((v, i) => v + (end.origin[i] - v) * fraction)
+  const origin = start.origin.map((v, i) => v + (end.origin[i] - v) * fraction) as Vec3
   return { span, origin }
 }
 
-export function layer(d, important) {
+export function layer(d: number, important: boolean) {
   return d >= 10 ? 'sphere' : d >= 1 || important ? 'point' : 'hidden'
 }

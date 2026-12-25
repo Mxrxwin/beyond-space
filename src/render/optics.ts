@@ -9,7 +9,7 @@ export const lensWidth = 1024,
 // inverse radii in RG and BA. Bilinear interpolation works across byte carries.
 export function lensTable() {
   const table = new Uint8Array(lensWidth * lensHeight * 4)
-  const store = (row, i, channel, value) => {
+  const store = (row: number, i: number, channel: number, value: number) => {
     const k = 4 * (row * lensWidth + i) + channel
     table[k] = value >> 8
     table[k + 1] = value & 255

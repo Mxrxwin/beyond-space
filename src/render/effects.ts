@@ -1,3 +1,4 @@
+import type { Body } from '../atlas/types.js'
 import { noiseTable, lensTable, lensWidth, lensHeight } from './optics.js'
 import {
   opticsVertex,
@@ -8,7 +9,17 @@ import {
   webShader,
 } from './radiance.js'
 
-const galaxyViews = {
+interface Appearance {
+  mode: 'star' | 'disk' | 'web' | 'nebula' | 'galaxy'
+  seed?: number
+  tint?: number[]
+  inclination?: number
+  angle?: number
+  shape?: number
+  quasar?: number
+}
+type Presets = Record<string, number[]>
+const galaxyViews: Presets = {
   milky: [4, 0.69, -0.25, 5],
   andromeda: [2, 0.32, -0.39, 9],
   triangulum: [3, 0.78, 0.44, 7],
@@ -18,8 +29,12 @@ const galaxyViews = {
   lmc: [0.5, 0.71, -0.47, 3],
   smc: [0.5, 0.53, 0.61, 13],
 }
-const clouds = { orion: [0, 0.86, 0.2, 42], crab: [2, 0.76, 0.36, 1], 'messier-57': [1, 0.8, -0.41, 57] }
-const diskViews = {
+const clouds: Presets = {
+  orion: [0, 0.86, 0.2, 42],
+  crab: [2, 0.76, 0.36, 1],
+  'messier-57': [1, 0.8, -0.41, 57],
+}
+const diskViews: Presets = {
   sgr: [0.18, 0.19],
   m87star: [0.71, -0.37],
   '3c273': [0.32, 0.36],
@@ -33,7 +48,7 @@ const programs = {
   nebula: nebulaShader,
   web: webShader,
 }
-export function appearance(o) {
+export function appearance(o: Body): Appearance | undefined {
   const id = o.id
   let seed = 0
   for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) % 997
@@ -57,30 +72,37 @@ export function appearance(o) {
     const shape =
       o.type === 'nebula'
         ? Number(o.morph === 'planetary')
-        : ({ elliptical: 0, lenticular: 0, starburst: 0.5 }[o.morph] ?? 2)
+        : (({ elliptical: 0, lenticular: 0, starburst: 0.5 } as Record<string, number>)[o.morph ?? ''] ??
+          2)
     const tilt =
-      { lenticular: 0.28, starburst: 0.35, elliptical: 0.78 }[o.morph] ?? 0.54 + 0.4 * (seed % 1)
+      ({ lenticular: 0.28, starburst: 0.35, elliptical: 0.78 } as Record<string, number>)[
+        o.morph ?? ''
+      ] ?? 0.54 + 0.4 * (seed % 1)
     const vals = galaxyViews[id] || clouds[id] || [shape, tilt, seed, seed]
     return { mode: o.type, shape: vals[0], inclination: vals[1], angle: vals[2], seed: vals[3] }
   }
 }
-function link(gl, source) {
+function link(gl: WebGLRenderingContext, source: string) {
   const program = gl.createProgram()
+  if (!program) throw new Error('Cannot allocate program')
   for (const [type, code] of [
     [gl.VERTEX_SHADER, opticsVertex],
     [gl.FRAGMENT_SHADER, source],
-  ]) {
+  ] as const) {
     const shader = gl.createShader(type)
+    if (!shader) throw new Error('Cannot allocate shader')
     gl.shaderSource(shader, code)
     gl.compileShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+      throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader error')
     gl.attachShader(program, shader)
     gl.deleteShader(shader)
   }
   gl.bindAttribLocation(program, 0, 'p')
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
-  const uniforms = {}
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(program) ?? 'Link error')
+  const uniforms: Record<string, WebGLUniformLocation | null> = {}
   for (const key of [
     'grains',
     'rays',
@@ -96,7 +118,7 @@ function link(gl, source) {
     uniforms[key] = gl.getUniformLocation(program, key)
   return { program, uniforms }
 }
-function upload(gl, unit, w, h, data) {
+function upload(gl: WebGLRenderingContext, unit: number, w: number, h: number, data: Uint8Array) {
   gl.activeTexture(gl.TEXTURE0 + unit)
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
@@ -105,7 +127,7 @@ function upload(gl, unit, w, h, data) {
   for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
     gl.texParameteri(gl.TEXTURE_2D, axis, unit ? gl.CLAMP_TO_EDGE : gl.REPEAT)
 }
-function pipeline(canvas) {
+function pipeline(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl', {
     alpha: true,
     antialias: false,
@@ -119,8 +141,8 @@ function pipeline(canvas) {
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   upload(gl, 0, 256, 256, noiseTable())
-  const compiled = new Map()
-  return (params, size, time) => {
+  const compiled = new Map<string, ReturnType<typeof link> | null>()
+  return (params: Appearance, size: number, time: number) => {
     if (gl.isContextLost()) return
     const mode = params.mode
     if (!compiled.has(mode)) {
@@ -145,7 +167,7 @@ function pipeline(canvas) {
     gl.uniform1f(u.width, size)
     gl.uniform1f(u.clockTime, time)
     if (params.tint) gl.uniform3fv(u.tint, params.tint)
-    for (const key of ['seed', 'inclination', 'angle', 'shape', 'quasar'])
+    for (const key of ['seed', 'inclination', 'angle', 'shape', 'quasar'] as const)
       if (params[key] != null) gl.uniform1f(u[key], params[key])
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     return canvas
@@ -155,8 +177,9 @@ function pipeline(canvas) {
 // One lazy GPU surface for live objects. Cache up to six static deep-sky
 // frames, independent of zoom and DPR. No readPixels on the animation path.
 export function createEffects() {
-  let draw, last
-  const staticFrames = new Map()
+  let draw: ReturnType<typeof pipeline> | undefined,
+    last: { id: string; size: number; tick: number } | null = null
+  const staticFrames = new Map<string, HTMLCanvasElement>()
   const surface = document.createElement('canvas')
   surface.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
@@ -166,9 +189,9 @@ export function createEffects() {
   surface.addEventListener('webglcontextrestored', () => {
     draw = undefined
   })
-  return (o, diameter, time) => {
+  return (o: Body, diameter: number, time: number) => {
     if (staticFrames.has(o.id)) {
-      const cached = staticFrames.get(o.id)
+      const cached = staticFrames.get(o.id)!
       staticFrames.delete(o.id)
       staticFrames.set(o.id, cached)
       return cached
@@ -192,8 +215,8 @@ export function createEffects() {
     if (live) return surface
     const copy = document.createElement('canvas')
     copy.width = copy.height = size
-    copy.getContext('2d').drawImage(surface, 0, 0)
-    if (staticFrames.size >= 6) staticFrames.delete(staticFrames.keys().next().value)
+    copy.getContext('2d')!.drawImage(surface, 0, 0)
+    if (staticFrames.size >= 6) staticFrames.delete(staticFrames.keys().next().value!)
     staticFrames.set(o.id, copy)
     return copy
   }

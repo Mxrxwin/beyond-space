@@ -1,0 +1,66 @@
+import type { Language } from '../atlas/types.js'
+export function About({ lang }: { lang: Language }) {
+  const tr = (a: string, b: string) => (lang ? b : a)
+  return (
+    <>
+      <div className="eyebrow">Beyond Space · 05</div>
+      <h1>BEYOND°</h1>
+      <p>
+        {tr(
+          'Scroll from Earth to the oldest light we can see. Click a body to visit it. Click the current title for its details.',
+          'Прокручивай от Земли к древнейшему доступному свету. Клик по объекту переносит к нему, по названию внизу открывает описание.',
+        )}
+      </p>
+      <p>
+        {tr(
+          'Backspace / Delete steps back. Home returns to your journey. Space toggles autoplay. C hides the controls. Esc closes a panel or leaves cinema mode.',
+          'Backspace / Delete возвращает на шаг. Home — к путешествию. Пробел запускает автопрокрутку. C скрывает управление. Esc закрывает панель или выводит из кинорежима.',
+        )}
+      </p>
+      <h3>
+        {tr(
+          'Distances use 3D positions. The screen is an orthographic projection. Small dots are markers. Planet positions are calculated on load. Moon orbits are approximate.',
+          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. Точки обозначают мелкие объекты. Планеты рассчитаны на дату загрузки, орбиты спутников приближённые.',
+        )}
+      </h3>
+      <p>
+        {tr(
+          'Background stars, galaxy shapes and filaments are illustrations. The catalogue is a selection. The ruler measures between centres.',
+          'Фоновые звёзды, форма галактик и нити показаны условно. Каталог выборочный. Линейка измеряет расстояния между центрами.',
+        )}
+      </p>
+      <small>
+        {new Date().toISOString().slice(0, 10)} UTC · JPL · NASA · ESA
+        <br />
+        DSS2 / STScI · CDS HiPS2FITS
+        <br />
+        Radio images · EHT Collaboration / ESO
+        <br />
+        Star &amp; Messier tables · Wikipedia contributors, CC BY-SA 4.0
+        <br />
+        Textures © Solar System Scope, CC BY 4.0
+        <br />
+        CMB © ESA and the Planck Collaboration, CC BY-SA 3.0 IGO
+      </small>
+      <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">
+        Solar System Scope ↗
+      </a>
+      <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">
+        NASA JPL ↗
+      </a>
+      <a
+        href="https://en.wikipedia.org/wiki/Lists_of_stars_by_constellation"
+        target="_blank"
+        rel="noopener"
+      >
+        HIP · Wikipedia ↗
+      </a>
+      <a href="https://en.wikipedia.org/wiki/List_of_Messier_objects" target="_blank" rel="noopener">
+        Messier · Wikipedia ↗
+      </a>
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">
+        CC BY-SA 4.0 ↗
+      </a>
+    </>
+  )
+}

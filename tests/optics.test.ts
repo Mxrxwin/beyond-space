@@ -1,17 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catalog } from '../src/catalog.js'
-import { appearance, createEffects } from '../src/effects.js'
-import { focusSpan } from '../src/camera.js'
-import { shadowRatio, lensTable, lensExtent, lensWidth, lensHeight, noiseTable } from '../src/optics.js'
-import { details } from '../src/details.js'
+import { catalog } from '../src/atlas/catalog.js'
+import { appearance, createEffects } from '../src/render/effects.js'
+import { focusSpan } from '../src/atlas/camera.js'
+import {
+  shadowRatio,
+  lensTable,
+  lensExtent,
+  lensWidth,
+  lensHeight,
+  noiseTable,
+} from '../src/render/optics.js'
+import { details } from './card.js'
 
 const db = catalog()
 test('the lens captures subcritical rays and recovers the outer turning radius', () => {
   const lut = lensTable()
   const stride = lensHeight - 1
   assert.equal(lut.length, lensWidth * lensHeight * 4)
-  function path(b) {
+  function path(b: number) {
     const x = Math.round((b * (lensWidth - 1)) / lensExtent)
     const values = []
     for (let j = 0; j < lensHeight * 2; j++) {
@@ -40,14 +47,11 @@ test('the atmospheric texture is deterministic and its slices meet continuously'
 test('black hole cards and camera use the same physical scale as the shader', () => {
   for (const id of ['sgr', 'm87star']) {
     assert.equal(focusSpan(db[id], db), db[id].d * lensExtent)
-    const card = details(db[id], db, 0, () => '', true)
+    const card = details(db[id], db, 0)
     assert.match(card, /Shadow Ø/)
     assert.match(card, /EHT Collaboration/)
     assert.match(card, id === 'sgr' ? /eso2208-eht-mwa.jpg/ : /eso1907a.jpg/)
-    assert.match(
-      details(db[id], db, 1, () => '', true),
-      /Ø тени/,
-    )
+    assert.match(details(db[id], db, 1), /Ø тени/)
   }
 })
 test('galaxy, nebula and stellar presets preserve catalogue distinctions', () => {
@@ -60,17 +64,17 @@ test('galaxy, nebula and stellar presets preserve catalogue distinctions', () =>
       for (const value of [param].flat()) assert.ok(Number.isFinite(value), o.id)
     }
   }
-  assert.notDeepEqual(appearance(db.sun).tint, appearance(db.sirius).tint)
-  assert.notEqual(appearance(db.milky).shape, appearance(db.m87).shape)
-  assert.notEqual(appearance(db.orion).shape, appearance(db['messier-57']).shape)
-  assert.equal(appearance(db.ton).quasar, 1)
-  assert.equal(appearance(db.sgr).quasar, 0)
+  assert.notDeepEqual(appearance(db.sun)!.tint, appearance(db.sirius)!.tint)
+  assert.notEqual(appearance(db.milky)!.shape, appearance(db.m87)!.shape)
+  assert.notEqual(appearance(db.orion)!.shape, appearance(db['messier-57'])!.shape)
+  assert.equal(appearance(db.ton)!.quasar, 1)
+  assert.equal(appearance(db.sgr)!.quasar, 0)
 })
 test('effects initialise on demand, reuse stills, throttle live frames and recover after context loss', () => {
   let contexts = 0,
     frames = 0,
     uploads = 0
-  const events = {}
+  const events: Record<string, (event?: { preventDefault: () => void }) => void> = {}
   const gl = new Proxy(
     {
       createProgram: () => ({}),
@@ -81,22 +85,24 @@ test('effects initialise on demand, reuse stills, throttle live frames and recov
       drawArrays: () => frames++,
       texImage2D: () => uploads++,
     },
-    { get: (target, key) => target[key] ?? (() => {}) },
+    { get: (target, key) => Reflect.get(target, key) ?? (() => {}) },
   )
-  globalThis.document = {
-    createElement: () => ({
-      addEventListener: (k, f) => {
-        events[k] = f
-      },
-      getContext: (mode) => {
-        if (mode === 'webgl') {
-          contexts++
-          return gl
-        }
-        return { drawImage: () => {} }
-      },
-    }),
-  }
+  Object.assign(globalThis, {
+    document: {
+      createElement: () => ({
+        addEventListener: (k: string, f: () => void) => {
+          events[k] = f
+        },
+        getContext: (mode: string) => {
+          if (mode === 'webgl') {
+            contexts++
+            return gl
+          }
+          return { drawImage: () => {} }
+        },
+      }),
+    },
+  })
   const effects = createEffects()
   assert.equal(contexts, 0)
   const first = effects(db.orion, 450, 0)

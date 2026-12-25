@@ -1,6 +1,16 @@
+import type { TextPair } from '../atlas/types.js'
 // M, low / high distance (ly), J2000 degrees, apparent magnitude, major axis (arcmin), morphology
 // Transformed measurements. See SOURCES.md for selection criteria and attribution.
-export const messierRows = [
+export const messierRows: [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  keyof typeof morphologies,
+][] = [
   [2, 33000, 33000, 323.3625, -0.82325, 6.5, 16, 'globular'],
   [3, 33900, 33900, 205.54833, 28.37728, 6.2, 18, 'globular'],
   [4, 7200, 7200, 245.89667, -26.52575, 5.6, 26, 'globular'],
@@ -113,7 +123,7 @@ export const morphologies = {
   nebula: ['Nebula', 'Туманность'],
   cloud: ['Star cloud', 'Звёздное облако'],
 }
-export const commonNames = {
+export const commonNames: Record<number, TextPair> = {
   6: ['Butterfly Cluster', 'Бабочка'],
   8: ['Lagoon Nebula', 'Лагуна'],
   11: ['Wild Duck Cluster', 'Дикая Утка'],

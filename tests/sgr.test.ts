@@ -1,33 +1,44 @@
+import type { Point, Vec3, Body } from '../src/atlas/types.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catalog } from '../src/catalog.js'
-import { focusSpan, camera, project } from '../src/camera.js'
-import { renderer } from '../src/render.js'
-import { AU, add } from '../src/orbits.js'
+import { catalog } from '../src/atlas/catalog.js'
+import { focusSpan, camera, project } from '../src/atlas/camera.js'
+import { renderer } from '../src/render/render.js'
+import { AU, add } from '../src/atlas/orbits.js'
 
 const db = catalog(new Date('2026-12-19T00:00:00Z'))
-function instrument(gl = null) {
-  const stats = { lines: 0, ellipses: 0, max: 0, images: [], points: [] }
+function instrument(gl: object | null = null) {
+  const stats = {
+    lines: 0,
+    ellipses: 0,
+    max: 0,
+    images: [] as { image: HTMLCanvasElement; x: number; y: number; width: number; height: number }[],
+    points: [] as Point[],
+  }
   const noop = () => {}
   const brush = new Proxy(
     {
       createRadialGradient: () => ({ addColorStop: noop }),
-      measureText: (s) => ({ width: s.length * 7 }),
+      measureText: (s: string) => ({ width: s.length * 7 }),
       ellipse() {
         stats.ellipses++
       },
-      lineTo(x, y) {
+      lineTo(x: number, y: number) {
         stats.lines++
         stats.max = Math.max(stats.max, Math.abs(x), Math.abs(y))
         stats.points.push([x, y])
       },
-      drawImage(image, x, y, width, height) {
+      drawImage(image: HTMLCanvasElement, x: number, y: number, width: number, height: number) {
         stats.images.push({ image, x, y, width, height })
       },
     },
-    { get: (o, k) => o[k] ?? noop },
+    { get: (o, k) => Reflect.get(o, k) ?? noop },
   )
-  const node = () => ({ style: {}, addEventListener: noop, getContext: (k) => (k === '2d' ? brush : gl) })
+  const node = () => ({
+    style: { transform: '' },
+    addEventListener: noop,
+    getContext: (k: string) => (k === '2d' ? brush : gl),
+  })
   const sky = node()
   Object.assign(globalThis, {
     innerWidth: 1440,
@@ -35,13 +46,23 @@ function instrument(gl = null) {
     devicePixelRatio: 2,
     Image: class {},
     window: { addEventListener: noop },
-    document: { querySelector: (id) => id === '#sky' ? sky : node(), createElement: node },
+    document: { querySelector: (id: string) => (id === '#sky' ? sky : node()), createElement: node },
   })
   const view = renderer(db)
-  function draw(o, time, span = focusSpan(o, db), origin = o.pos, reduce = false) {
+  function draw(o: Body, time: number, span = focusSpan(o, db), origin = o.pos, reduce = false) {
     view.paint({
-      span, origin, focus: o.id, shift: 432, time, lang: 0, p: 0.69,
-      mouse: [0, 0], film: false, measure: [], hyp: true, reduce,
+      span,
+      origin,
+      focus: o.id,
+      shift: 432,
+      time,
+      lang: 0,
+      p: 0.69,
+      mouse: [0, 0],
+      film: false,
+      measure: [],
+      hyp: true,
+      reduce,
     })
   }
   return { view, draw, stats, sky }
@@ -67,13 +88,13 @@ test('the disk fallback never redraws hundreds of arcs per frame', () => {
   const disk = stats.images[0].image
   assert.ok(stats.images.every(({ image }) => image === disk))
   draw(db.m87star, 1)
-  assert.equal(stats.images.at(-1).image, disk)
+  assert.equal(stats.images.at(-1)!.image, disk)
   draw(db.ton, 2)
-  const quasar = stats.images.at(-1).image
+  const quasar = stats.images.at(-1)!.image
   assert.notEqual(quasar, disk)
   draw(db.sgr, 3, focusSpan(db.sgr, db) * 2)
-  assert.equal(stats.images.at(-1).image, disk)
-  assert.ok(Math.abs(stats.images.at(-1).width - 450) < 1e-6)
+  assert.equal(stats.images.at(-1)!.image, disk)
+  assert.ok(Math.abs(stats.images.at(-1)!.width - 450) < 1e-6)
   assert.equal(stats.lines, 0)
 })
 
@@ -100,20 +121,22 @@ test('repeated disk visits share a WebGL surface and upload the lens only once',
   let frames = 0
   const gl = new Proxy(
     {
+      createProgram: () => ({}),
+      createShader: () => ({}),
       getShaderParameter: () => true,
       getProgramParameter: () => true,
       isContextLost: () => false,
       texImage2D: () => uploads++,
       drawArrays: () => frames++,
     },
-    { get: (o, key) => o[key] ?? (() => {}) },
+    { get: (o, key) => Reflect.get(o, key) ?? (() => {}) },
   )
   const { draw, view, stats } = instrument(gl)
   const ids = ['sgr', 'm87star', 'ton', 'sgr']
   for (const [time, id] of ids.entries()) {
     draw(db[id], time)
     assert.equal(view.hit(504, 429), id)
-    assert.equal(stats.images.at(-1).image.width, 896)
+    assert.equal(stats.images.at(-1)!.image.width, 896)
   }
   assert.equal(frames, ids.length)
   assert.equal(uploads, 2) // Noise and lens
@@ -128,7 +151,7 @@ test('the lunar, planetary and Galilean orbits remain visible at their own scale
     [db.inner, 5.6 * AU, 7],
     [db.solar, camera(0.32).span, 4],
     [db.galilean, focusSpan(db.galilean, db), 4],
-  ]) {
+  ] as const) {
     const { draw, stats } = instrument()
     draw(o, 0, span)
     assert.equal(stats.lines, count * 161, o.id)
@@ -139,8 +162,8 @@ test('the lunar, planetary and Galilean orbits remain visible at their own scale
 test('an arc survives when its parent is outside the viewport', () => {
   const { draw, stats } = instrument()
   const span = AU
-  const origin = add(db.sun.pos, db.earth.path[0])
-  const pos = (v) => project(v, origin, 900 / span, 504, 429.3)
+  const origin = add(db.sun.pos, db.earth.path![0])
+  const pos = (v: Vec3) => project(v, origin, 900 / span, 504, 429.3)
   assert.ok(pos(db.sun.pos)[1] > 900 || pos(db.sun.pos)[1] < 0 || pos(db.sun.pos)[0] < 0)
   draw(db.earth, 0, span, origin)
   assert.ok(stats.points.some(([x, y]) => Math.hypot(x - 504, y - 429.3) < 1e-6))

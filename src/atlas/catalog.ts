@@ -1,7 +1,8 @@
-import { messierRows, commonNames } from './messier.js'
+import type { Body, Catalog, Kind, TextPair, Vec3 } from '../atlas/types.js'
+import { messierRows, commonNames } from '../data/messier.js'
 import { orbit, satellite, AU, LY, add, sub, mult, equatorial } from './orbits.js'
-import { nearby } from './nearby.js'
-export const types = {
+import { nearby } from '../data/nearby.js'
+export const types: Record<Kind, TextPair> = {
   planet: ['Planet', 'Планета'],
   moon: ['Natural satellite', 'Спутник'],
   star: ['Star', 'Звезда'],
@@ -14,7 +15,7 @@ export const types = {
   shell: ['Hypothesis', 'Гипотеза'],
   cmb: ['Cosmology', 'Космология'],
 }
-const planets = [
+const planets: [string, string, number, string, number, string, string][] = [
   [
     'mercury',
     'Меркурий',
@@ -88,7 +89,7 @@ const planets = [
     'Ветер на самой далёкой большой планете может разгоняться до 2 000 километров в час.',
   ],
 ]
-const moons = [
+const moons: [string, string, number, number, number, number, string, string, string][] = [
   [
     'moon',
     'Луна',
@@ -145,7 +146,7 @@ const moons = [
     'Кратеры сохранили историю столкновений за миллиарды лет.',
   ],
 ]
-const far = [
+const far: [string, string, string, Kind, number, number, number, number, string, string][] = [
   ['orion', 'Orion Nebula', 'Туманность Ориона', 'nebula', 83.82, -5.39, 1344, 24, '#ffa9ac', 'M42'],
   ['crab', 'Crab Nebula', 'Крабовидная туманность', 'nebula', 83.633, 22.014, 6500, 11, '#91dafa', 'M1'],
   ['pleiades', 'Pleiades', 'Плеяды', 'cluster', 56.75, 24.12, 444, 17.5, '#9acaff', 'M45'],
@@ -277,10 +278,10 @@ const far = [
 ]
 export function catalog(date = new Date()) {
   const days = date.getTime() / 86400000 - 10957.5
-  const db = {},
-    put = (o) => (db[o.id] = o),
-    cap = (s) => s[0].toUpperCase() + s.slice(1)
-  const sun = [0, 0, 0]
+  const db: Catalog = {},
+    put = (o: Body) => (db[o.id] = o),
+    cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+  const sun: Vec3 = [0, 0, 0]
   put({
     id: 'sun',
     names: ['Sun', 'Солнце'],
@@ -327,7 +328,7 @@ export function catalog(date = new Date()) {
       pos: add(db[parent].pos, track.pos),
     })
   }
-  const stars = [
+  const stars: typeof nearby = [
     ...nearby,
     ['Vega', 25.04, 279.235, 38.784, 'A0V'],
     ['Altair', 16.73, 297.696, 8.868, 'A7V'],
@@ -342,7 +343,7 @@ export function catalog(date = new Date()) {
     ['Maia', 400, 56.46, 24.37, 'B8III'],
     ['Electra', 400, 56.22, 24.11, 'B6III'],
   ]
-  const aliases = {
+  const aliases: Record<string, string> = {
     'Proxima Centauri': 'Проксима Центавра',
     'Alpha Centauri A': 'Альфа Центавра A',
     'Alpha Centauri B': 'Альфа Центавра B',
@@ -360,27 +361,31 @@ export function catalog(date = new Date()) {
   }
   for (const [name, ly, ra, dec, spectral] of stars) {
     const color =
-      {
-        B: '#a0c8ff',
-        A: '#d8eaff',
-        F: '#fffbeb',
-        G: '#ffdc98',
-        K: '#ffb974',
-        M: '#ff8e61',
-        L: '#cc6950',
-        T: '#c28274',
-        Y: '#94736b',
-      }[spectral[0]] || '#dddfff'
+      (
+        {
+          B: '#a0c8ff',
+          A: '#d8eaff',
+          F: '#fffbeb',
+          G: '#ffdc98',
+          K: '#ffb974',
+          M: '#ff8e61',
+          L: '#cc6950',
+          T: '#c28274',
+          Y: '#94736b',
+        } as Record<string, string>
+      )[spectral[0]] || '#dddfff'
     const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
     const d =
-      ({
-        Sirius: 1.71,
-        Vega: 2.36,
-        'Proxima Centauri': 0.154,
-        'Alpha Centauri A': 1.22,
-        'Alpha Centauri B': 0.86,
-        Arcturus: 25.4,
-      }[name] || 0) * 1392700
+      ((
+        {
+          Sirius: 1.71,
+          Vega: 2.36,
+          'Proxima Centauri': 0.154,
+          'Alpha Centauri A': 1.22,
+          'Alpha Centauri B': 0.86,
+          Arcturus: 25.4,
+        } as Record<string, number>
+      )[name] || 0) * 1392700
     put({
       id,
       names: [name, aliases[name] || name],
@@ -406,7 +411,8 @@ export function catalog(date = new Date()) {
         ? 'nebula'
         : 'galaxy'
     const code = 'M' + number
-    const names = commonNames[number]?.map((n) => code + ' · ' + n) || [code, code]
+    const label = commonNames[number]
+    const names: TextPair = label ? [code + ' · ' + label[0], code + ' · ' + label[1]] : [code, code]
     const color = type === 'galaxy' ? '#ffdbad' : type === 'nebula' ? '#efa2c6' : '#b2d9ff'
     put({
       id: 'messier-' + number,
@@ -426,7 +432,17 @@ export function catalog(date = new Date()) {
       wiki: 'Messier ' + number,
     })
   }
-  function group(id, en, ru, pos, d, children, desc, text, type = 'group') {
+  function group(
+    id: string,
+    en: string,
+    ru: string,
+    pos: Vec3,
+    d: number,
+    children: string[],
+    desc: string,
+    text: string,
+    type: Kind = 'group',
+  ) {
     put({ id, names: [en, ru], type, pos, d, color: '#cee2ff', children, note: [desc, text] })
   }
   group(
@@ -532,16 +548,16 @@ export function catalog(date = new Date()) {
     'cmb',
   )
   db.earth.children = ['moon']
-  db.jupiter.children = ['galilean', ...db.galilean.children]
+  db.jupiter.children = ['galilean', ...db.galilean.children!]
   db.milky.children = ['sgr', 'solar', 'orion', 'crab', 'pleiades']
   db.m87.children = ['m87star']
-  const members = (...numbers) => numbers.map((n) => 'messier-' + n)
-  db.milky.children.push(...members(8, 13, 16, 20, 27, 44, 57))
+  const members = (...numbers: number[]) => numbers.map((n) => 'messier-' + n)
+  db.milky.children!.push(...members(8, 13, 16, 20, 27, 44, 57))
   db.andromeda.children = members(32, 110)
-  db.local.children.push(...members(32, 110))
+  db.local.children!.push(...members(32, 110))
   db.virgo.children = ['m87', ...members(49, 58, 59, 60, 61, 84, 85, 86, 88, 89, 90, 91, 98, 99, 100)]
   db.bode.children = members(82)
-  db.near.children.push('milky')
+  db.near.children!.push('milky')
   db.pleiades.children = ['alcyone', 'atlas', 'maia', 'electra']
   return db
 }

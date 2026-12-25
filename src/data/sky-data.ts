@@ -1,7 +1,8 @@
+import type { StarRow } from '../atlas/types.js'
 // Numeric selection from the constellation tables. Units and CC BY-SA attribution in SOURCES.md.
 export const constellations = ["Andromeda","Antlia","Apus","Aquarius","Aquila","Ara","Aries","Auriga","Boötes","Caelum","Camelopardalis","Cancer","Canes_Venatici","Canis_Major","Canis_Minor","Capricornus","Carina","Cassiopeia","Centaurus","Cepheus","Cetus","Chamaeleon","Circinus","Columba","Coma_Berenices","Corona_Australis","Corona_Borealis","Corvus","Crater","Crux","Cygnus","Delphinus","Dorado","Draco","Equuleus","Eridanus","Fornax","Gemini","Grus","Hercules","Horologium","Hydra","Hydrus","Indus","Lacerta","Leo","Leo_Minor","Lepus","Libra","Lupus","Lynx","Lyra","Mensa","Microscopium","Monoceros","Musca","Norma","Octans","Ophiuchus","Orion","Pavo","Pegasus","Perseus","Phoenix","Pictor","Pisces","Piscis_Austrinus","Puppis","Pyxis","Reticulum","Sagitta","Sagittarius","Scorpius","Sculptor","Scutum","Serpens","Sextans","Taurus","Telescopium","Triangulum","Triangulum_Australe","Tucana","Ursa_Major","Ursa_Minor","Vela","Virgo","Volans","Vulpecula"]
 // HIP, light years, RA / Dec in 1e-5 deg, apparent magnitude in 0.01 mag, spectral prefix, source index
-export const starRows = [
+export const starRows: StarRow[] = [
 [30438,313,9598788,-5269572,-72,"A9",16],
 [24608,42,7917208,4599903,8,"G8III",7],
 [7588,144,2442813,-5723667,45,"B3V",35],

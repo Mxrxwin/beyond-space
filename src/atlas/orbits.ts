@@ -1,13 +1,14 @@
+import type { Vec3 } from '../atlas/types.js'
 export const AU = 149597870.7,
   LY = 9460730472580.8,
   rad = Math.PI / 180
-export const add = (a, b) => a.map((v, i) => v + b[i])
-export const sub = (a, b) => a.map((v, i) => v - b[i])
-export const mult = (a, s) => a.map((v) => v * s)
-export const distance = (a, b) => Math.hypot(...sub(a, b))
+export const add = (a: Vec3, b: Vec3) => a.map((v, i) => v + b[i]) as Vec3
+export const sub = (a: Vec3, b: Vec3) => a.map((v, i) => v - b[i]) as Vec3
+export const mult = (a: Vec3, s: number) => a.map((v) => v * s) as Vec3
+export const distance = (a: Vec3, b: Vec3) => Math.hypot(...sub(a, b))
 const { sin, cos, sqrt } = Math
 // JPL secular elements and rates, J2000 ecliptic, valid 1800–2050.
-const elements = {
+const elements: Record<string, number[]> = {
   mercury: [
     0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593, 0.00000037, 0.00001906,
     -0.00594749, 149472.67411175, 0.16047689, -0.12534081,
@@ -41,38 +42,39 @@ const elements = {
     0.00035372, 218.45945325, -0.32241464, -0.00508664,
   ],
 }
-export function orbit(id, days) {
-  let row = elements[id],
+export function orbit(id: string, days: number) {
+  const row = elements[id],
     t = days / 36525
-  let [a, e, i, L, p, n] = row.slice(0, 6).map((x, j) => (x + row[j + 6] * t) * (j > 1 ? rad : 1))
-  let w = p - n,
-    M = (L - p) % (2 * Math.PI),
-    E = M
+  const [a, e, i, L, p, n] = row.slice(0, 6).map((x, j) => (x + row[j + 6] * t) * (j > 1 ? rad : 1))
+  const w = p - n,
+    M = (L - p) % (2 * Math.PI)
+  let E = M
   for (let j = 0; j < 7; j++) E -= (E - e * sin(E) - M) / (1 - e * cos(E))
-  function point(u) {
-    let x = a * AU * (cos(u) - e),
+  function point(u: number): Vec3 {
+    const x = a * AU * (cos(u) - e),
       y = a * AU * sqrt(1 - e * e) * sin(u)
-    let X = x * cos(w) - y * sin(w),
+    const X = x * cos(w) - y * sin(w),
       Y = x * sin(w) + y * cos(w)
     return [X * cos(n) - Y * cos(i) * sin(n), X * sin(n) + Y * cos(i) * cos(n), Y * sin(i)]
   }
   return { pos: point(E), path: sample(point), a: a * AU }
 }
-export const sample = (fn) => Array.from({ length: 161 }, (_, j) => fn((2 * Math.PI * j) / 160))
-export function equatorial(ra, dec, ly) {
+export const sample = (fn: (angle: number) => Vec3) =>
+  Array.from({ length: 161 }, (_, j) => fn((2 * Math.PI * j) / 160))
+export function equatorial(ra: number, dec: number, ly: number) {
   const a = ra * rad,
     d = dec * rad,
     k = 23.43928 * rad
-  let x = cos(a) * cos(d),
+  const x = cos(a) * cos(d),
     y = sin(a) * cos(d),
     z = sin(d)
   return mult([x, y * cos(k) + z * sin(k), z * cos(k) - y * sin(k)], ly * LY)
 }
 // Low-order lunar orbit. The Galilean moons use mean longitudes and circular radii.
-export function satellite(id, days, r, phase, period) {
-  let t = days + 1.5,
+export function satellite(id: string, days: number, r: number, phase: number, period: number) {
+  const t = days + 1.5,
     n = (id === 'moon' ? 125.1228 - 0.0529538083 * t : 100.5) * rad
-  let i = (id === 'moon' ? 5.1454 : 2.2) * rad
+  const i = (id === 'moon' ? 5.1454 : 2.2) * rad
   let a = (phase + (360 * days) / period) * rad,
     e = 0,
     w = 0
@@ -82,8 +84,8 @@ export function satellite(id, days, r, phase, period) {
     const M = (115.3654 + 13.0649929509 * t) * rad
     a = M + e * sin(M) * (1 + e * cos(M))
   } else a -= n
-  function point(u) {
-    let x = r * (cos(u) - e),
+  function point(u: number): Vec3 {
+    const x = r * (cos(u) - e),
       y = r * sqrt(1 - e * e) * sin(u),
       X = x * cos(w) - y * sin(w),
       Y = x * sin(w) + y * cos(w)

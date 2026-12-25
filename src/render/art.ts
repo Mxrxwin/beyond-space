@@ -1,11 +1,19 @@
+import type { Morphology } from '../atlas/types.js'
 import { lensExtent, shadowRatio } from './optics.js'
 // Seeded particles are illustration layers, never catalogue entries.
 export function random(seed = 17) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
 }
-export function glow(g, x, y, r, color, alpha = 1) {
+export function glow(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  alpha = 1,
+) {
   if (r <= 0) return
-  let fill = g.createRadialGradient(x, y, 0, x, y, r)
+  const fill = g.createRadialGradient(x, y, 0, x, y, r)
   fill.addColorStop(0, color)
   fill.addColorStop(1, color.slice(0, 7) + '00')
   g.save()
@@ -14,12 +22,12 @@ export function glow(g, x, y, r, color, alpha = 1) {
   g.fillRect(x - r, y - r, 2 * r, 2 * r)
   g.restore()
 }
-export function background(g, w, h) {
+export function background(g: CanvasRenderingContext2D, w: number, h: number) {
   const rng = random()
   g.fillStyle = '#010204'
   g.fillRect(0, 0, w, h)
   for (let i = 0; i < (w * h) / 400; i++) {
-    let x = rng() * w,
+    const x = rng() * w,
       y = rng() * h,
       s = rng() ** 7,
       r = 0.23 + s * 0.65
@@ -37,13 +45,13 @@ export function background(g, w, h) {
   }
   g.globalAlpha = 1
 }
-const sprites = new Map()
-export function field(id) {
-  if (sprites.has(id)) return sprites.get(id)
+const sprites = new Map<string, HTMLCanvasElement>()
+export function field(id: string) {
+  if (sprites.has(id)) return sprites.get(id)!
   const canvas = document.createElement('canvas'),
     rng = random(241 + id.charCodeAt(0))
   canvas.width = canvas.height = 1200
-  const g = canvas.getContext('2d')
+  const g = canvas.getContext('2d')!
   g.translate(600, 600)
   g.globalCompositeOperation = 'lighter'
   const normal = () => rng() + rng() + rng() - 1.5
@@ -52,11 +60,11 @@ export function field(id) {
     for (const [x, y] of nodes) {
       glow(g, x, y, 48, '#6899fc', 0.13)
       for (const [u, v] of nodes) {
-        let dist = Math.hypot(x - u, y - v)
+        const dist = Math.hypot(x - u, y - v)
         if (dist > 164 || x >= u) continue
-        let warp = normal() * 58
+        const warp = normal() * 58
         for (let i = 0; i < 540; i++) {
-          let t = rng(),
+          const t = rng(),
             s = Math.sin(t * Math.PI),
             b = normal() * 12
           g.fillStyle = i % 8 ? '#8fb9f93b' : '#ffd3bd8d'
@@ -66,10 +74,10 @@ export function field(id) {
     }
   } else if (id === 'oort' || id === 'kuiper') {
     for (let i = 0; i < 25000; i++) {
-      let a = rng() * Math.PI * 2,
+      const a = rng() * Math.PI * 2,
         r = 600 * (id === 'kuiper' ? 0.6 + 0.4 * rng() : 0.05 + 0.95 * rng()),
         z = id === 'kuiper' ? 0 : rng() * 2 - 1
-      let f = Math.sqrt(1 - z * z)
+      const f = Math.sqrt(1 - z * z)
       g.fillStyle = i % 7 ? '#becde438' : '#ffe7ca75'
       g.fillRect(
         r * Math.cos(a) * f,
@@ -85,15 +93,15 @@ export function field(id) {
     g.scale(1, id === 'andromeda' ? 0.32 : id === 'milky' ? 0.68 : 0.85)
     glow(g, 0, 0, 520, '#436897', 0.16)
     for (let i = 0; i < 49000; i++) {
-      let t = rng() ** 1.36,
+      const t = rng() ** 1.36,
         theta = spiral
           ? Math.log(t + 0.07) * 2.51 +
             (i % (id === 'milky' ? 4 : 2)) * Math.PI * (id === 'milky' ? 0.5 : 1) +
             normal() * 0.52
           : rng() * 6.283
-      let x = t * 520 * Math.cos(theta) + normal() * 55,
+      const x = t * 520 * Math.cos(theta) + normal() * 55,
         y = t * 520 * Math.sin(theta) + normal() * 52
-      let color = nebula
+      const color = nebula
         ? i % 2
           ? '#d87194'
           : '#72a3f6'
@@ -112,23 +120,23 @@ export function field(id) {
       glow(g, 0, 0, 72, '#fff0c2', 0.92)
     }
   }
-  if (sprites.size >= 7) sprites.delete(sprites.keys().next().value)
+  if (sprites.size >= 7) sprites.delete(sprites.keys().next().value!)
   sprites.set(id, canvas)
   return canvas
 }
 // Two fixed textures at most. Zoom and animation never allocate a new disk.
-const disks = new Map()
-function diskTexture(color) {
-  if (disks.has(color)) return disks.get(color)
+const disks = new Map<string, HTMLCanvasElement>()
+function diskTexture(color: string) {
+  if (disks.has(color)) return disks.get(color)!
   const canvas = document.createElement('canvas')
   const r = 512
   canvas.width = 2 * r
   canvas.height = r
-  const g = canvas.getContext('2d')
+  const g = canvas.getContext('2d')!
   const rng = random()
   g.translate(r, r / 2)
   g.globalCompositeOperation = 'lighter'
-  function disk(front) {
+  function disk(front: boolean) {
     for (let i = 0; i < 520; i++) {
       const a = rng() * Math.PI + (front ? 0 : Math.PI)
       const f = (rng() ** 2 * 0.69 + 0.19) * r
@@ -158,7 +166,14 @@ function diskTexture(color) {
   disks.set(color, canvas)
   return canvas
 }
-export function singularity(g, x, y, r, quasar, time) {
+export function singularity(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  quasar: boolean,
+  time: number,
+) {
   g.save()
   g.translate(x, y)
   g.rotate(-0.23)
@@ -186,12 +201,12 @@ export function singularity(g, x, y, r, quasar, time) {
 
 // One cached illustration per morphology. Position, angular size and distance
 // come from the individual record. This is not the photograph in the drawer.
-const thumbnails = new Map()
-export function deepField(morph) {
-  if (thumbnails.has(morph)) return thumbnails.get(morph)
+const thumbnails = new Map<string, HTMLCanvasElement>()
+export function deepField(morph: Morphology) {
+  if (thumbnails.has(morph)) return thumbnails.get(morph)!
   const c = document.createElement('canvas')
   c.width = c.height = 640
-  const g = c.getContext('2d'),
+  const g = c.getContext('2d')!,
     rng = random(319 + morph.charCodeAt(0))
   const noise = () => rng() + rng() + rng() - 1.5
   g.translate(320, 320)
@@ -210,7 +225,12 @@ export function deepField(morph) {
     const spiral = morph === 'spiral',
       nebula = morph === 'nebula'
     const central = morph === 'globular' || morph === 'elliptical'
-    g.scale(1, { lenticular: 0.27, starburst: 0.36, spiral: 0.67, elliptical: 0.78 }[morph] || 1)
+    g.scale(
+      1,
+      ({ lenticular: 0.27, starburst: 0.36, spiral: 0.67, elliptical: 0.78 } as Record<string, number>)[
+        morph
+      ] || 1,
+    )
     if ((!cluster && !nebula) || central) glow(g, 0, 0, central ? 210 : 110, '#ffbd7e', 0.7)
     for (let i = 0; i < (cluster && !central ? 1300 : 18000); i++) {
       const u = rng() ** (central ? 2.1 : 1.14)

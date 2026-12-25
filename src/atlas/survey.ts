@@ -1,9 +1,10 @@
+import type { Body, TextPair, Vec3, StarRow } from '../atlas/types.js'
 import { equatorial, LY } from './orbits.js'
 import { project, clamp } from './camera.js'
 
 // Keep numerical records separate from materialised cards. A click or a deep link
 // creates a card, never one element per star in the document.
-const popular = {
+const popular: Record<number, TextPair> = {
   30438: ['Canopus', 'Канопус'],
   24608: ['Capella', 'Капелла'],
   7588: ['Achernar', 'Ахернар'],
@@ -23,7 +24,7 @@ const popular = {
   53910: ['Merak', 'Мерак'],
   36850: ['Castor A', 'Кастор A'],
 }
-const palette = {
+const palette: Record<string, string> = {
   O: '#93b2ff',
   B: '#acc9ff',
   A: '#e0edff',
@@ -32,10 +33,28 @@ const palette = {
   K: '#ffbf89',
   M: '#ff9666',
 }
-export function createSurvey({ starRows, constellations }, coreStars = []) {
-  const byId = new Map(),
-    stars = []
-  const zero = [0, 0, 0]
+interface Marker {
+  id: string
+  hip: number
+  ly: number
+  ra: number
+  dec: number
+  pos: Vec3
+  px: number
+  py: number
+  mag: number
+  extra: string
+  color: string
+  source: number
+}
+export type Survey = ReturnType<typeof createSurvey>
+export function createSurvey(
+  { starRows, constellations }: { starRows: StarRow[]; constellations: string[] },
+  coreStars: Body[] = [],
+) {
+  const byId = new Map<string, Marker>(),
+    stars: Marker[] = []
+  const zero: Vec3 = [0, 0, 0]
   for (const [hip, ly, a, d, v, spectral, source] of starRows) {
     const ra = a / 1e5,
       dec = d / 1e5,
@@ -59,7 +78,7 @@ export function createSurvey({ starRows, constellations }, coreStars = []) {
     byId.set(id, star)
     stars.push(star)
   }
-  function card(id) {
+  function card(id: string): (Marker & Body & { constellation: string }) | undefined {
     const s = byId.get(id)
     if (!s) return
     const code = 'HIP ' + s.hip
@@ -74,7 +93,15 @@ export function createSurvey({ starRows, constellations }, coreStars = []) {
   // Brightest first. Suppress markers in crowded screen cells, never move their centres.
   // The visible screen set remains bounded even when the full catalogue is in range.
   const used = new Set()
-  function visible(span, origin, width, height, cx, cy, callback) {
+  function visible(
+    span: number,
+    origin: Vec3,
+    width: number,
+    height: number,
+    cx: number,
+    cy: number,
+    callback: (s: Marker, x: number, y: number, intensity: number) => void,
+  ) {
     const extent = span / LY
     if (extent < 7 || extent > 65000) return
     const [ox, oy] = project(origin, zero, 1 / LY, 0, 0)
@@ -102,8 +129,8 @@ export function createSurvey({ starRows, constellations }, coreStars = []) {
   }
   // Neighbours in physical space (three coordinates), not neighbours on the sky.
   const allStars = [...coreStars, ...stars]
-  function nearest(point, count = 4) {
-    const closest = []
+  function nearest(point: Vec3, count = 4) {
+    const closest: { id: string; sq: number }[] = []
     for (const s of allStars) {
       const dx = point[0] - s.pos[0],
         dy = point[1] - s.pos[1],

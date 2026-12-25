@@ -1,14 +1,20 @@
+import type { Body, Catalog, Vec3, Point, PaintState, Language } from '../atlas/types.js'
+import type { Survey } from '../atlas/survey.js'
 import { background, field, glow, singularity, deepField } from './art.js'
 import { createEffects } from './effects.js'
 import { lensExtent } from './optics.js'
-import { AU, LY } from './orbits.js'
-import { clamp, project, layer } from './camera.js'
+import { AU, LY } from '../atlas/orbits.js'
+import { clamp, project, layer } from '../atlas/camera.js'
 import { createSphere, loadImage } from './sphere.js'
+
+type Label = { o: Body; x: number; y: number; r: number }
+type Box = { id: string; x: number; y: number; w: number; h: number; r?: never }
+type Hit = Box | { id: string; x: number; y: number; r: number }
 
 // Projection is linear and the orbital samples are fixed at page load.
 // Bound the actual projected ellipse, including its offset from the parent.
-function orbitShape(path) {
-  const zero = [0, 0, 0]
+function orbitShape(path: Vec3[]) {
+  const zero: Vec3 = [0, 0, 0]
   const points = path.map((v) => project(v, zero, 1, 0, 0))
   const xs = points.map(([x]) => x)
   const ys = points.map(([, y]) => y)
@@ -21,25 +27,25 @@ function orbitShape(path) {
   }
 }
 
-export function renderer(db) {
-  const sky = document.querySelector('#sky'),
-    world = document.querySelector('#world')
-  const g = world.getContext('2d'),
+export function renderer(db: Catalog) {
+  const sky = document.querySelector<HTMLCanvasElement>('#sky')!,
+    world = document.querySelector<HTMLCanvasElement>('#world')!
+  const g = world.getContext('2d')!,
     sphere = createSphere(),
     effects = createEffects(),
     objects = Object.values(db)
-  let survey, labelEdge
-  const surveyHits = []
+  let survey: Survey | undefined, labelEdge: number
+  const surveyHits: { id: string; x: number; y: number }[] = []
   const rich = objects.filter((o) => o.number)
   const core = objects.filter((o) => !o.number)
-  const orbits = new Map(core.filter((o) => o.path).map((o) => [o.id, orbitShape(o.path)]))
-  let w,
-    h,
-    dpr,
-    hits = [],
-    boxes = [],
-    hover
-  const solar = db.solar.children.slice(0, 9)
+  const orbits = new Map(core.filter((o) => o.path).map((o) => [o.id, orbitShape(o.path!)]))
+  let w: number,
+    h: number,
+    dpr: number,
+    hits: Hit[] = [],
+    boxes: Box[] = [],
+    hover: string | undefined
+  const solar = db.solar.children!.slice(0, 9)
   const paintSky = () => {
     w = innerWidth
     h = innerHeight
@@ -47,19 +53,19 @@ export function renderer(db) {
     for (const c of [sky, world]) {
       c.width = w * dpr
       c.height = h * dpr
-      c.getContext('2d').scale(dpr, dpr)
+      c.getContext('2d')!.scale(dpr, dpr)
     }
-    background(sky.getContext('2d'), w, h)
+    background(sky.getContext('2d')!, w, h)
   }
   paintSky()
   window.addEventListener('resize', paintSky)
-  function hit(x, y) {
+  function hit(x: number, y: number) {
     let closest = Infinity,
       id,
       extended,
       area = Infinity
     for (const b of hits) {
-      if (!b.r) {
+      if (b.r === undefined) {
         if (x >= b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return b.id
         continue
       }
@@ -84,12 +90,12 @@ export function renderer(db) {
     }
     return id || extended
   }
-  function label(o, x, y, r, lang, fixed = false) {
+  function label(o: Body, x: number, y: number, r: number, lang: Language, fixed = false) {
     const name = o.names[lang],
       active = hover === o.id
     g.font = (fixed ? '14' : '12') + 'px Helvetica Neue,Arial,sans-serif'
     const width = g.measureText(name).width + 12
-    const choices = [
+    const choices: Point[] = [
       [x + 9 + r, y - 11],
       [x - width - 9 - r, y - 11],
       [x - width / 2, y - 28 - r],
@@ -98,7 +104,7 @@ export function renderer(db) {
       [x - width - 13, y - 45],
     ]
     // Prefer a clear placement, then allow a faint point behind the text.
-    const clear = ([u, v]) =>
+    const clear = ([u, v]: Point) =>
       !hits.some(
         (b) => b.r && b.r <= 10 && b.x > u - 3 && b.x < u + width + 3 && b.y > v - 2 && b.y < v + 24,
       )
@@ -127,7 +133,7 @@ export function renderer(db) {
       return
     }
   }
-  function dot(x, y, c, r, active) {
+  function dot(x: number, y: number, c: string, r: number, active: boolean) {
     glow(g, x, y, r * 5, c, active ? 0.54 : 0.24)
     g.fillStyle = c
     g.beginPath()
@@ -140,7 +146,7 @@ export function renderer(db) {
       g.stroke()
     }
   }
-  function body(o, x, y, r, time) {
+  function body(o: Body, x: number, y: number, r: number, time: number) {
     const half = o.type === 'star' ? r * 1.55 : r
     if (r >= 32 && ['star', 'galaxy', 'nebula', 'quasar', 'black'].includes(o.type)) {
       const frame = effects(o, 2 * half * dpr, time)
@@ -157,29 +163,29 @@ export function renderer(db) {
       if (o.morph) {
         g.save()
         g.translate(x, y)
-        g.rotate(o.number * 2.4)
+        g.rotate((o.number ?? 0) * 2.4)
         g.drawImage(deepField(o.morph), -r, -r, r * 2, r * 2)
         g.restore()
       } else g.drawImage(field(o.id), x - r, y - r, r * 2, r * 2)
       return
     }
-    let sun = o.type === 'star',
+    const sun = o.type === 'star',
       earth = o.id === 'earth'
     if (sun) glow(g, x, y, r * 1.95, o.color, 0.62)
     if (earth || o.id === 'neptune') {
-      let halo = g.createRadialGradient(x, y, r * 0.99, x, y, r * 1.23)
+      const halo = g.createRadialGradient(x, y, r * 0.99, x, y, r * 1.23)
       halo.addColorStop(0, '#3a91ff63')
       halo.addColorStop(0.2, '#2a79eb23')
       halo.addColorStop(1, '#1662e000')
       g.fillStyle = halo
       g.fillRect(x - r * 1.24, y - r * 1.24, r * 2.48, r * 2.48)
     }
-    function rings(start) {
+    function rings(start: number) {
       g.save()
       g.translate(x, y)
       g.rotate(-0.28)
       for (let i = 0; i < 125; i++) {
-        let rr = r * (1.14 + i * 0.0094)
+        const rr = r * (1.14 + i * 0.0094)
         if (i > 83 && i < 91) continue
         g.strokeStyle = i % 5 ? '#eedab197' : '#b7a17d77'
         g.lineWidth = r * 0.011
@@ -193,7 +199,7 @@ export function renderer(db) {
     const img = o.texture && sphere(o.texture, 2 * r * dpr, (time * (earth ? 0.0036 : 0.007)) % 1)
     if (img) g.drawImage(img, x - r, y - r, 2 * r, 2 * r)
     else {
-      let gradient = g.createRadialGradient(x - r * 0.42, y - r * 0.43, 0, x, y, r)
+      const gradient = g.createRadialGradient(x - r * 0.42, y - r * 0.43, 0, x, y, r)
       gradient.addColorStop(0, '#fffaf1')
       gradient.addColorStop(0.56, o.color)
       gradient.addColorStop(1, sun ? o.color : '#070809')
@@ -204,11 +210,24 @@ export function renderer(db) {
     }
     if (o.id === 'saturn') rings(0)
   }
-  function paint({ span, origin, lang, focus, hyp, p, shift, time, film, mouse, measure, reduce }) {
+  function paint({
+    span,
+    origin,
+    lang,
+    focus,
+    hyp,
+    p,
+    shift,
+    time,
+    film,
+    mouse,
+    measure,
+    reduce,
+  }: PaintState) {
     const scale = h / span,
       cx = (w - shift) / 2,
       cy = h * 0.477
-    const pos = (v) => project(v, origin, scale, cx, cy)
+    const pos = (v: Vec3) => project(v, origin, scale, cx, cy)
     // Only the decorative sky moves. The extra margin keeps its edges offscreen.
     const depth = clamp(Math.log10((123e9 * LY) / span) / 20)
     sky.style.transform = reduce
@@ -220,12 +239,12 @@ export function renderer(db) {
     hits = []
     boxes = []
     g.clearRect(0, 0, w, h)
-    let target = focus && db[focus]
-    let group = target?.type === 'group'
-    let end = focus ? 0 : clamp((p - 0.94) / 0.056)
-    function cloud(id, r, opacity) {
+    const target = focus ? db[focus] : undefined
+    const group = target?.type === 'group'
+    const end = focus ? 0 : clamp((p - 0.94) / 0.056)
+    function cloud(id: string, r: number, opacity: number) {
       if (r < 4 || r > h * 7 || opacity <= 0) return
-      let [x, y] = pos(db[id].pos)
+      const [x, y] = pos(db[id].pos)
       if (x + r < 0 || y + r < 0 || x - r > w || y - r > h) return
       g.globalAlpha = opacity
       const frame = id === 'web' ? effects(db.web, 2 * r * dpr, time) : null
@@ -245,7 +264,7 @@ export function renderer(db) {
       }
     }
     if (end > 0) {
-      let im = loadImage('cmb'),
+      const im = loadImage('cmb'),
         width = Math.min(w * 0.97, h * 1.57)
       if (im) {
         g.globalAlpha = end * 0.68
@@ -257,28 +276,28 @@ export function renderer(db) {
       world.style.cursor = 'default'
       return
     }
-    const show = new Set()
+    const show = new Set<string>()
     if (span < 12 * AU) solar.slice(0, 5).forEach((id) => show.add(id))
     if (span >= 0.9 * AU && span < 380 * AU)
       solar.slice(span >= 12 * AU ? 5 : 0).forEach((id) => show.add(id))
     if (span >= 12 * AU && span < 380 * AU) show.add('inner')
     if (span >= 380 * AU && span < 180 * LY) show.add('solar')
     if (span < 0.1 * AU && span < 4.2e7) show.add('moon')
-    if (target && target.type !== 'group' && target.type !== 'shell') show.add(focus)
+    if (focus && target && target.type !== 'group' && target.type !== 'shell') show.add(focus)
     if (target?.parent) show.add(target.parent)
     if (focus === 'jupiter' || focus === 'galilean' || target?.parent === 'jupiter') {
       show.add('jupiter')
-      db.galilean.children.forEach((id) => show.add(id))
+      db.galilean.children!.forEach((id) => show.add(id))
     }
-    if (focus === 'alpha' || db.alpha.children.includes(focus))
-      db.alpha.children.forEach((id) => show.add(id))
+    if (focus === 'alpha' || db.alpha.children!.includes(focus ?? ''))
+      db.alpha.children!.forEach((id) => show.add(id))
     if (span >= 1 * LY && span < 610 * LY) show.add('alpha')
     if (span > 1 * LY && span < 6e5 * LY) {
       for (const o of core)
         if (
           o.ra &&
           o.type === 'star' &&
-          !db.alpha.children.includes(o.id) &&
+          !db.alpha.children!.includes(o.id) &&
           span < Math.hypot(...o.pos) * 55
         )
           show.add(o.id)
@@ -293,7 +312,7 @@ export function renderer(db) {
       for (const id of ['local', 'virgo', 'coma', '3c273', 'ton', 'j0313']) show.add(id)
     if (focus === 'm87') show.add('m87star')
     if (focus === 'local' || focus === 'virgo' || focus === 'pleiades')
-      target.children.forEach((id) => show.add(id))
+      target!.children!.forEach((id) => show.add(id))
     if (focus === 'alpha') show.delete('alpha')
     if (focus === 'galilean') show.delete('galilean')
     if (focus === 'inner') show.delete('inner')
@@ -307,30 +326,30 @@ export function renderer(db) {
     if (span > 60 * LY && span < 1.5e9 * LY) {
       const centerLY = Math.hypot(...origin) / LY
       for (const o of rich) {
-        const ly = (o.low + o.high) / 2
+        const ly = (o.low! + o.high!) / 2
         if (Math.abs(ly - centerLY) > (1.3 * span) / LY || ly * 30 < span / LY) continue
         if (o.type === 'galaxy' && span > 1.2e8 * LY && !focus) continue
         show.add(o.id)
       }
     }
-    if (focus === 'andromeda' || focus === 'bode') target.children.forEach((id) => show.add(id))
+    if (focus === 'andromeda' || focus === 'bode') target!.children!.forEach((id) => show.add(id))
     // Collapse the catalogue members into the cluster at overview scale.
     // In a close view keep the individual positions and prioritise member labels.
-    if (span > 3.5e7 * LY && focus !== 'virgo' && !db.virgo.children.includes(focus)) {
-      for (const id of db.virgo.children) show.delete(id)
+    if (span > 3.5e7 * LY && focus !== 'virgo' && !db.virgo.children!.includes(focus ?? '')) {
+      for (const id of db.virgo.children!) show.delete(id)
     }
-    if (span > 1.2e7 * LY && focus !== 'local' && !db.local.children.includes(focus)) {
-      for (const id of db.local.children) show.delete(id)
+    if (span > 1.2e7 * LY && focus !== 'local' && !db.local.children!.includes(focus ?? '')) {
+      for (const id of db.local.children!) show.delete(id)
     }
     if (focus === 'virgo') {
-      for (const id of show) if (id !== focus && !target.children.includes(id)) show.delete(id)
+      for (const id of show) if (id !== focus && !target!.children!.includes(id)) show.delete(id)
     }
     const list = [...show].map((id) => db[id])
     g.globalAlpha = 1 - end
     for (const o of list) {
-      if (!o.path || o.a * scale < 8 || o.a * scale > w * 2.6) continue
-      const [x, y] = pos(db[o.parent].pos)
-      const orbit = orbits.get(o.id)
+      if (!o.path || o.a! * scale < 8 || o.a! * scale > w * 2.6) continue
+      const [x, y] = pos(db[o.parent!].pos)
+      const orbit = orbits.get(o.id)!
       if (
         x + orbit.right * scale < -1 ||
         x + orbit.left * scale > w + 1 ||
@@ -344,7 +363,7 @@ export function renderer(db) {
       g.lineWidth = 0.8
       g.stroke()
     }
-    let names = []
+    const names: Label[] = []
     if (
       survey &&
       (!focus ||
@@ -365,14 +384,14 @@ export function renderer(db) {
         }
         surveyHits.push({ id: s.id, x, y })
         if (!film && (active || (s.mag < 2.15 && intensity > 0.5)))
-          names.push({ o: survey.card(s.id), x, y, r: 3 })
+          names.push({ o: survey!.card(s.id)!, x, y, r: 3 })
       })
       g.globalAlpha = 1 - end
     }
     list.sort((a, b) => b.d - a.d)
     for (const o of list) {
-      let [x, y] = pos(o.pos),
-        diam = o.d * scale
+      const [x, y] = pos(o.pos)
+      let diam = o.d * scale
       if (o.type === 'group') diam = 0
       if (o.type === 'cluster' && o.id === focus && !o.children)
         diam = Math.max(diam, Math.min(h * 0.56, o.d * 3 * scale))
@@ -381,7 +400,7 @@ export function renderer(db) {
       if (o.id === focus && o.type === 'black') diam *= lensExtent
       let r = diam / 2
       if (r > h * 2.5 || x + r < 0 || y + r < 0 || x - r > w || y - r > h) continue
-      let primary =
+      const primary =
         o.id === focus ||
         solar.includes(o.id) ||
         o.id === 'moon' ||
@@ -389,7 +408,7 @@ export function renderer(db) {
         o.type !== 'star' ||
         span < Math.hypot(...o.pos) * 36 ||
         focus === 'alpha'
-      let mode = layer(diam, primary)
+      const mode = layer(diam, primary)
       if (mode === 'hidden') continue
       if (mode === 'point') {
         r = o.id === 'sun' ? 5 : o.number ? 2.3 : primary ? 3 : 1.5
@@ -405,7 +424,7 @@ export function renderer(db) {
         names.push({ o, x, y, r })
     }
     if (!film) {
-      const priority = ({ o }) =>
+      const priority = ({ o }: Label) =>
         o.id === hover
           ? -100
           : o.id === focus
@@ -418,11 +437,11 @@ export function renderer(db) {
                   ? -60
                   : !o.hip && !o.number
                     ? -30
-                    : o.mag
+                    : (o.mag ?? 0)
       names.sort((a, b) => priority(a) - priority(b))
       const limit = Math.max(
         9,
-        focus === 'virgo' ? target.children.length : 0,
+        focus === 'virgo' ? target!.children!.length : 0,
         Math.min(28, Math.floor((labelEdge * h) / 50000)),
       )
       for (const { o, x, y, r } of names) {
@@ -430,7 +449,7 @@ export function renderer(db) {
         label(o, x, y, r, lang, o.type === 'group')
       }
       if (measure.length) {
-        let [x, y] = pos(db[measure[0]].pos),
+        const [x, y] = pos(db[measure[0]].pos),
           [u, v] = measure[1] ? pos(db[measure[1]].pos) : mouse
         g.beginPath()
         g.moveTo(x, y)
@@ -447,7 +466,10 @@ export function renderer(db) {
   return {
     hit,
     paint,
-    useSurvey(layer) {
+    dispose() {
+      window.removeEventListener('resize', paintSky)
+    },
+    useSurvey(layer: Survey) {
       survey = layer
     },
   }
