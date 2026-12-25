@@ -232,6 +232,7 @@ export function renderer(db: Catalog) {
     p,
     shift,
     time,
+    orbitDays,
     film,
     mouse,
     measure,
@@ -374,6 +375,24 @@ export function renderer(db: Catalog) {
       g.strokeStyle = highlight ? 'rgba(177,222,255,.77)' : 'rgba(166,193,222,.23)'
       g.lineWidth = highlight ? 1.4 : 0.8
       g.stroke()
+      // A short segment in the parent's reference frame indicates orbital
+      // direction, including retrograde motion. No history buffer needed.
+      if (orbitDays !== undefined && o.orbitAt && o.period && o.a! * scale >= 24) {
+        const phase = (orbitDays % o.period) / o.period
+        const projected = (u: number) => project(o.orbitAt!(u), [0, 0, 0], scale, x, y)
+        const start = projected(phase - 0.085)
+        const end = projected(phase)
+        const fade = g.createLinearGradient(...start, ...end)
+        fade.addColorStop(0, o.color + '00')
+        fade.addColorStop(1, o.color + 'd9')
+        g.strokeStyle = fade
+        g.lineWidth = 1.8
+        g.beginPath()
+        g.moveTo(...start)
+        for (let i = 1; i <= 16; i++) g.lineTo(...projected(phase - 0.085 * (1 - i / 16)))
+        g.stroke()
+        g.lineWidth = 0.8
+      }
     }
     const names: Label[] = []
     if (

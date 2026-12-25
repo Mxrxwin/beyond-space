@@ -555,3 +555,72 @@ body.open #end strong {
 #ui:has(#end:not([hidden])) #hint {
   visibility: hidden;
 }
+
+#orbit-clock {
+  border-block: 1px solid #ffffff20;
+  padding: 14px 0;
+  margin: 0 0 20px;
+}
+.clock-head,
+.clock-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.clock-head {
+  justify-content: space-between;
+  color: #a3acb9;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+#orbit-elapsed,
+#orbit-rate,
+#time-offset {
+  font: 12px var(--mono);
+  color: var(--ice);
+}
+.clock-controls button {
+  padding: 0;
+  border: 0;
+  flex: 0 0 33px;
+  height: 34px;
+  border-radius: 50%;
+  color: #ced2d9;
+}
+.clock-controls button:hover {
+  background: #ffffff14;
+  color: white;
+}
+#orbit-play {
+  background: var(--ice);
+  color: #081016;
+}
+#orbit-play:hover {
+  background: white;
+}
+#orbit-rate {
+  color: #e3edf5;
+  margin-left: auto;
+  min-width: 0;
+  padding: 7px 4px;
+  border: 1px solid #ffffff29;
+  border-radius: 6px;
+  background: #131820;
+  cursor: pointer;
+}
+#orbit-rate:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+}
+#time-offset {
+  border-left: 1px solid #ffffff40;
+  padding-left: 12px;
+  gap: 5px;
+}
+#time-offset svg {
+  width: 14px;
+  height: 14px;
+}
+#time-offset:hover {
+  color: white;
+}

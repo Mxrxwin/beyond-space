@@ -1,3 +1,4 @@
+import { createOrbitClock, orbitalRates } from './clock.js'
 import { createSurvey, type Survey } from './survey.js'
 import { camera, stops, focusSpan, clamp, flightDuration, flightScene } from './camera.js'
 import { LY, AU } from './orbits.js'
@@ -46,6 +47,40 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     lastLabel = '',
     lastFrame = 0
   let scene = { span: camera(0).span, origin: db.earth.pos }
+  const orbits = createOrbitClock(db)
+  let orbitRunning = false
+  const speeds = new Map<string, number>()
+  const currentRates = () => orbitalRates(panel ? db[panel] : undefined)
+  const rateIndex = () => speeds.get(panel ?? '') ?? 2
+  function setRate(index: number) {
+    if (!panel || !Number.isInteger(index) || !currentRates()?.[index]) return
+    speeds.set(panel, index)
+    invalidateUI()
+  }
+  function pauseOrbits() {
+    if (!orbitRunning) return
+    orbitRunning = false
+    invalidateUI()
+  }
+  function orbitControl(action: 'play' | 'back' | 'forward' | 'reset') {
+    if (action === 'reset') {
+      pauseOrbits()
+      orbits.move(0)
+      invalidateUI()
+      return
+    }
+    const rate = currentRates()?.[rateIndex()]
+    if (!panel || !rate) return
+    // The main journey is Earth-centred. Track the system centre instead
+    // before time advances, so the whole scene does not follow Earth.
+    if (focus !== panel) visit(panel)
+    if (action === 'play') orbitRunning = !orbitRunning
+    else {
+      pauseOrbits()
+      orbits.move(orbits.days + (action === 'forward' ? rate : -rate))
+    }
+    invalidateUI()
+  }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   let survey: Survey | undefined, pendingSurvey: Promise<Survey | null> | undefined
   function loadSurvey() {
@@ -85,6 +120,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     )
   }
   function show(id: string | null) {
+    if (panel !== id) pauseOrbits()
     panel = id
 
     if (id) {
@@ -101,6 +137,8 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     invalidateUI()
   }
   function transition() {
+    // Changing tracking targets can leave the same drawer open.
+    pauseOrbits()
     flight = reduce ? null : { from: scene, elapsed: 0 }
   }
   function play(on: boolean) {
@@ -232,6 +270,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   }
 
   function reset() {
+    orbitControl('reset')
     home()
     play(false)
     goal = 0
@@ -347,6 +386,10 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       panel,
       measure: [...measure],
       measuring: !!measure.active,
+      orbitDays: orbits.days,
+      orbitRunning,
+      rates: currentRates(),
+      rateIndex: rateIndex(),
       id: focus || cam.id,
       step: cam.n,
       end: !focus && p >= 0.986,
@@ -372,8 +415,6 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     const cam = camera(p, hyp),
       id = focus || cam.id,
       o = db[id]
-    const span = focus ? focusSpan(o, db) * zoom : cam.span,
-      origin = focus ? o.pos : db.earth.pos
     if (
       !dirty &&
       now - lastFrame < 31 &&
@@ -384,7 +425,13 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       !flight
     )
       return
+    if (orbitRunning) {
+      const rate = currentRates()?.[rateIndex()]
+      if (rate) orbits.move(orbits.days + rate * clamp((now - lastFrame) / 1000, 0, 0.08))
+    }
     lastFrame = now
+    const span = focus ? focusSpan(o, db) * zoom : cam.span,
+      origin = focus ? o.pos : db.earth.pos
     if (!reduce) clock += clamp((now - lastPaintTime) / 1000, 0, 0.08)
     lastPaintTime = now
     const destination = { span, origin }
@@ -395,7 +442,20 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       if (progress >= 1) flight = null
       else flight.elapsed += dt
     } else scene = destination
-    view.paint({ ...scene, lang, focus, hyp, p, shift, time: clock, film, mouse, measure, reduce })
+    view.paint({
+      ...scene,
+      lang,
+      focus,
+      hyp,
+      p,
+      shift,
+      time: clock,
+      orbitDays: orbitRunning || orbits.days !== 0 ? orbits.days : undefined,
+      film,
+      mouse,
+      measure,
+      reduce,
+    })
 
     const label = [id, cam.n, p >= 0.986, p < 0.025].join('/')
     const state = dirty || label !== lastLabel ? snapshot() : null
@@ -413,7 +473,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     const base = unit * 10 ** Math.floor(Math.log10(km / unit))
     const value = base * (km / base >= 5 ? 5 : km / base >= 2 ? 2 : 1)
 
-    return { state, p, value, width: (value / scene.span) * height, hidden, lang }
+    return { state, orbitDays: orbits.days, p, value, width: (value / scene.span) * height, hidden, lang }
   }
   function dispose() {
     disposed = true
@@ -422,6 +482,9 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   }
   return {
     snapshot,
+    setRate,
+    orbitControl,
+    pauseOrbits,
     draw,
     deepLink,
     keydown,

@@ -242,7 +242,7 @@ function software(): DrawSphere {
   const textures = new WeakMap<MapSource, Uint8ClampedArray>(),
     frames = new Map<
       string,
-      { w: number; rot: number; c: HTMLCanvasElement; coords: Float32Array; data: ImageData }
+      { w: number; rot: number; c: HTMLCanvasElement; coords: Float32Array; data: ImageData; light: Vec3 }
     >()
   function pixels(im: MapSource) {
     if (!textures.has(im)) {
@@ -263,7 +263,9 @@ function software(): DrawSphere {
       cl = earth && loadImage('clouds')
     if (!im || (earth && (!n || !cl))) return
     const w = Math.max(48, Math.min(760, Math.ceil(size / 48) * 48))
-    const frame = frames.get(id)
+    const cached = frames.get(id)
+    const frame =
+      cached && cached.light.every((v, i) => Math.abs(v - light[i]) < 0.001) ? cached : undefined
     if (frame && frame.w === w && Math.abs(rotation - frame.rot) < 0.00053)
       return { canvas: frame.c, extent: 1 }
     const c = frame?.c || document.createElement('canvas')
@@ -319,7 +321,7 @@ function software(): DrawSphere {
       a[j + 3] = 255
     }
     g.putImageData(data, 0, 0)
-    remember(frames, id, { c, w, coords, data, rot: rotation }, 3)
+    remember(frames, id, { c, w, coords, data, light, rot: rotation }, 3)
     return { canvas: c, extent: 1 }
   }
 }

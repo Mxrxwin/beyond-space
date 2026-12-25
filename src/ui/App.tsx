@@ -1,3 +1,4 @@
+import { OrbitClock, elapsedTime } from './OrbitClock.js'
 import { useLayoutEffect, useState } from 'react'
 import { types } from '../atlas/catalog.js'
 import { stops, clamp } from '../atlas/camera.js'
@@ -169,6 +170,15 @@ function Timeline({ state, journey }: Props) {
               : id === 'solar' || (o.type === 'group' && o.archive)
                 ? tr('Planetary system', 'Планетная система')
                 : types[o.type][lang]}
+            {!state.rates && state.orbitDays !== 0 && (
+              <button
+                id="time-offset"
+                title={tr('Reset model time', 'Сбросить время модели')}
+                onClick={() => journey.orbitControl('reset')}
+              >
+                {tr('Model', 'Модель')} {elapsedTime(state.orbitDays, lang)} <Icon name="restore" />
+              </button>
+            )}
           </div>
           <button id="name" onClick={journey.title}>
             {o.names[lang]}
@@ -248,7 +258,17 @@ function Drawer({ state, journey }: Props) {
         {panel === 'about' ? (
           <About lang={lang} />
         ) : (
-          panel && <Details key={panel} o={db[panel]} db={db} l={lang} hyp={hyp} visit={journey.visit} />
+          panel && (
+            <Details
+              controls={<OrbitClock state={state} journey={journey} />}
+              key={panel}
+              o={db[panel]}
+              db={db}
+              l={lang}
+              hyp={hyp}
+              visit={journey.visit}
+            />
+          )
         )}
       </article>
     </aside>
@@ -292,7 +312,26 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     },
     { signal },
   )
-  window.addEventListener('keydown', (e) => journey.keydown(e, e.target === seek), { signal })
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('#orbit-clock, #time-offset') &&
+        (e.key === ' ' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End')
+      )
+        return
+      journey.keydown(e, e.target === seek)
+    },
+    { signal },
+  )
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) journey.pauseOrbits()
+    },
+    { signal },
+  )
   window.addEventListener('hashchange', journey.deepLink, { signal })
   if (location.hash) void journey.deepLink()
   function draw(now: number) {
@@ -301,6 +340,11 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     if (!result) return
     if (result.state) update(result.state)
     const { p, hidden, value, lang, width } = result
+    const elapsed = document.getElementById('orbit-elapsed')
+    if (elapsed) {
+      const label = elapsedTime(result.orbitDays, lang)
+      if (elapsed.textContent !== label) elapsed.textContent = label
+    }
     rail.style.setProperty('--pos', p * 100 + '%')
     seek.value = String(Math.round(p * 10000))
     scale.hidden = hidden

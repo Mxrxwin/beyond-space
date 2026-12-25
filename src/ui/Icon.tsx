@@ -9,6 +9,9 @@ const paths = {
       <path strokeWidth="4" d="M8 4V20M16 4V20" />
     </>
   ),
+  rewind: <path d="M19 5L8 12L19 19Z M5 5V19" />,
+  advance: <path d="M5 5L16 12L5 19Z M19 5V19" />,
+  restore: <path d="M4 11a8 8 0 1 1 2 6M4 4v7h7" />,
   ruler: (
     <>
       <path d="M3 15L15 3L21 9L9 21Z M6 12L8 14M9 9L12 12M12 6L14 8" />

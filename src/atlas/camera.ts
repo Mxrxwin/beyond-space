@@ -31,12 +31,12 @@ export function camera(p: number, hyp = true) {
   return { span, id, n }
 }
 export function focusSpan(o: Body, db: Catalog) {
-  if (
-    o.id === 'alpha' ||
-    o.id === 'dwarfs' ||
-    (o.type === 'group' && o.parent && db[o.parent].satelliteGroup === o.id)
-  )
+  // Keep the framing constant as Eris moves towards or away from the Sun.
+  if (o.id === 'dwarfs') return o.d * 1.55
+  if (o.id === 'alpha')
     return 3.1 * Math.max(...(o.children ?? []).map((id) => distance(o.pos, db[id].pos)))
+  if (o.type === 'group' && o.parent && db[o.parent].satelliteGroup === o.id)
+    return 3.1 * Math.max(...o.children!.map((id) => db[id].a!))
   if (['pleiades', 'virgo', 'andromeda', 'bode'].includes(o.id))
     return Math.max(o.d * 1.85, ...(o.children ?? []).map((id) => 3.1 * distance(o.pos, db[id].pos)))
   if (o.type === 'exoplanet' && !o.d) return db.earth.d * 1.85

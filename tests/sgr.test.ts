@@ -1,3 +1,4 @@
+import { createOrbitClock } from '../src/atlas/clock.js'
 import type { Point, Vec3, Body } from '../src/atlas/types.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -19,6 +20,7 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
   const noop = () => {}
   const brush = new Proxy(
     {
+      createLinearGradient: () => ({ addColorStop: noop }),
       createRadialGradient: () => ({ addColorStop: noop }),
       fillText: (s: string, x: number, y: number) => stats.labels.set(s, [x, y]),
       measureText: (s: string) => ({ width: s.length * 7 }),
@@ -51,13 +53,21 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
     document: { querySelector: (id: string) => (id === '#sky' ? sky : node()), createElement: node },
   })
   const view = renderer(db)
-  function draw(o: Body, time: number, span = focusSpan(o, db), origin = o.pos, reduce = false) {
+  function draw(
+    o: Body,
+    time: number,
+    span = focusSpan(o, db),
+    origin = o.pos,
+    reduce = false,
+    orbitDays?: number,
+  ) {
     view.paint({
       span,
       origin,
       focus: o.id,
       shift: 432,
       time,
+      orbitDays,
       lang,
       p: 0.69,
       mouse: [0, 0],
@@ -232,5 +242,24 @@ test('Russian labels and markers stay clickable at 1280 × 720', () => {
       const pt = project(db[key].pos, group.pos, 720 / focusSpan(group, db), 424, 720 * 0.477)
       assert.equal(view.hit(...pt), key)
     }
+  }
+})
+
+test('moving markers track the ends of their orbital trails and remain clickable', () => {
+  const clock = createOrbitClock(db)
+  try {
+    clock.move(2.75)
+    const { view, draw, stats } = instrument()
+    const group = db['neptune-moons'],
+      span = focusSpan(group, db)
+    draw(group, 0, span, group.pos, false, clock.days)
+    assert.equal(stats.lines, 2 * (161 + 16))
+    for (const id of group.children!) {
+      const [x, y] = project(db[id].pos, group.pos, 900 / span, 504, 429.3)
+      assert.equal(view.hit(x, y), id)
+      assert.ok([stats.points[176], stats.points[353]].some(([u, v]) => Math.hypot(x - u, y - v) < 1e-5))
+    }
+  } finally {
+    clock.move(0)
   }
 })

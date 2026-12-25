@@ -55,6 +55,8 @@ export interface Body {
   a?: number
   period?: number
   path?: Vec3[]
+  /** Local coordinates after a signed fraction of one orbital period. */
+  orbitAt?: (turns: number) => Vec3
   hip?: number
   constellation?: string
   ly?: number
@@ -78,6 +80,7 @@ export interface PaintState extends Scene {
   p: number
   shift: number
   time: number
+  orbitDays?: number
   film: boolean
   mouse: Point
   measure: Measurement

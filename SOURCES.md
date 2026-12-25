@@ -1,10 +1,14 @@
 # Data and credits
 
+## Orbital motion
+
+The model clock advances mean anomaly using the catalogue period on each fixed ellipse, then solves Kepler’s equation as described in the [JPL approximate position formulae](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Planetary elements are fitted at page load. Playback does not extrapolate secular rates, simulate perturbations, or model changing orbital planes. The Moon uses the initial low-order elements and a fixed period. Its position is used to correct the Earth–Moon barycentre at every step. Other moons and exoplanets follow illustrative circles. The frame tracks the parent body, and each short trail covers 8.5% of the orbital period in that frame. Globe texture rotation remains a visual effect independent of orbital time.
+
 ## Exoplanets
 
 - Orbital periods, semi-major axes, masses, quoted mass uncertainties, transit radii and discovery methods use selected default solutions from the NASA Exoplanet Archive for [TRAPPIST-1](https://exoplanetarchive.ipac.caltech.edu/overview/TRAPPIST-1), [Proxima Centauri](https://exoplanetarchive.ipac.caltech.edu/overview/Proxima%20Cen) and [Barnard’s Star](https://exoplanetarchive.ipac.caltech.edu/overview/Barnard%27s%20star). Only confirmed planets are included. The catalogue is a local snapshot. This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with NASA under the Exoplanet Exploration Program.
 - TRAPPIST-1 uses archive coordinates and an approximate distance of 40 light years from [NASA Science](https://science.nasa.gov/universe/10-things-all-about-trappist-1/). Radii for TRAPPIST-1 and Barnard’s Star are rounded to 0.12 and 0.19 solar radii. Earth units use the atlas Earth diameter of 12,742 km. Radial velocity measurements give minimum masses (M sin i). No radius is inferred from mass.
-- Orbital distances use the reported semi-major axes. Circles, orbital planes and static phase angles are for legibility. Planetary positions do not represent an observing date. Travel time from the host star uses the semi-major axis divided by the speed of light. The 3D ruler measures the displayed model positions. Surface patterns, colours and illumination are original illustrations.
+- Orbital distances use the reported semi-major axes. Circles, orbital planes and initial phase angles are for legibility. Planetary positions do not represent an observing date. Travel time from the host star uses the semi-major axis divided by the speed of light. The 3D ruler measures the displayed model positions. Surface patterns, colours and illumination are original illustrations.
 
 ## Solar System and deep sky
 

@@ -456,7 +456,7 @@ export function catalog(date = new Date()) {
     'Солнечная система',
     sun,
     62 * AU,
-    ['sun', ...planets.map((p) => p[0]), 'moon', 'galilean', 'dwarfs', 'kuiper'],
+    ['sun', ...planets.map((p) => p[0]), 'inner', 'moon', 'galilean', 'dwarfs', 'kuiper'],
     'The Sun binds eight planets, their moons and countless smaller bodies. The orbit of Neptune spans about 60 AU.',
     'Солнце удерживает восемь планет, их спутники и множество малых тел. Поперечник орбиты Нептуна составляет около 60 а.е.',
   )
@@ -620,7 +620,26 @@ export function catalog(date = new Date()) {
       primary.children = [key, ...ids]
     }
   }
-  db.earth.children = ['moon']
+  for (const [parent, moon, key, en, ru] of [
+    ['earth', 'moon', 'earth-moon', 'Earth and Moon', 'Земля и Луна'],
+    ['pluto', 'charon', 'pluto-charon', 'Pluto and Charon', 'Плутон и Харон'],
+  ]) {
+    const primary = db[parent]
+    group(
+      key,
+      en,
+      ru,
+      primary.pos,
+      2 * db[moon].a!,
+      [moon],
+      'Follow the moon around its parent. Orbital distances are approximate.',
+      'Проследи за движением спутника вокруг центрального тела. Расстояния приближённые.',
+    )
+    db[key].parent = parent
+    db[key].wiki = db[moon].wiki
+    primary.satelliteGroup = key
+    primary.children = [key, moon]
+  }
   db.jupiter.children = ['galilean', ...db.galilean.children!]
   db.milky.children = ['sgr', 'solar', 'orion', 'crab', 'pleiades']
   db.m87.children = ['m87star']

@@ -51,16 +51,26 @@ export function orbit(id: string, days: number) {
   return kepler(a, e, i, n, w, M)
 }
 export function kepler(a: number, e: number, i: number, n: number, w: number, M: number) {
-  let E = M
-  for (let j = 0; j < 7; j++) E -= (E - e * sin(E) - M) / (1 - e * cos(E))
+  return ellipse(a * AU, e, i, n, w, M)
+}
+
+// Hold the fitted ellipse fixed for playback. Equal increments of time
+// advance mean anomaly, not true anomaly or distance along the orbit.
+function ellipse(radius: number, e: number, i: number, n: number, w: number, M: number, direction = 1) {
+  function orbitAt(turns: number) {
+    const mean = (M + direction * turns * 2 * Math.PI) % (2 * Math.PI)
+    let E = mean
+    for (let j = 0; j < 7 && e !== 0; j++) E -= (E - e * sin(E) - mean) / (1 - e * cos(E))
+    return point(E)
+  }
   function point(u: number): Vec3 {
-    const x = a * AU * (cos(u) - e),
-      y = a * AU * sqrt(1 - e * e) * sin(u)
+    const x = radius * (cos(u) - e),
+      y = radius * sqrt(1 - e * e) * sin(u)
     const X = x * cos(w) - y * sin(w),
       Y = x * sin(w) + y * cos(w)
     return [X * cos(n) - Y * cos(i) * sin(n), X * sin(n) + Y * cos(i) * cos(n), Y * sin(i)]
   }
-  return { pos: point(E), path: sample(point), a: a * AU }
+  return { pos: orbitAt(0), orbitAt, path: sample(point), a: radius }
 }
 export const sample = (fn: (angle: number) => Vec3) =>
   Array.from({ length: 161 }, (_, j) => fn((2 * Math.PI * j) / 160))
@@ -86,21 +96,11 @@ export function satellite(
   const t = days + 1.5,
     n = (id === 'moon' ? 125.1228 - 0.0529538083 * t : node) * rad
   const i = (id === 'moon' ? 5.1454 : inclination) * rad
-  let a = (phase + (360 * days) / period) * rad,
-    e = 0,
-    w = 0
+  const direction = Math.sign(period)
   if (id === 'moon') {
-    e = 0.0549
-    w = (318.0634 + 0.1643573223 * t) * rad
+    const w = (318.0634 + 0.1643573223 * t) * rad
     const M = (115.3654 + 13.0649929509 * t) * rad
-    a = M + e * sin(M) * (1 + e * cos(M))
-  } else a -= n
-  function point(u: number): Vec3 {
-    const x = r * (cos(u) - e),
-      y = r * sqrt(1 - e * e) * sin(u),
-      X = x * cos(w) - y * sin(w),
-      Y = x * sin(w) + y * cos(w)
-    return [X * cos(n) - Y * cos(i) * sin(n), X * sin(n) + Y * cos(i) * cos(n), Y * sin(i)]
+    return ellipse(r, 0.0549, i, n, w, M)
   }
-  return { pos: point(a), path: sample(point), a: r }
+  return ellipse(r, 0, i, n, 0, (phase + (360 * days) / period) * rad - n, direction)
 }

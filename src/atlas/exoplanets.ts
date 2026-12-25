@@ -56,7 +56,7 @@ export function addExoplanets(db: Catalog) {
       const id = key + '-' + letter,
         a = axis * AU
       // Local coordinates preserve orbital detail at interstellar distances.
-      // Static angles separate the markers and carry no epoch information.
+      // Initial angles separate the markers and carry no epoch information.
       const point = (angle: number): Vec3 => [a * Math.cos(angle), a * Math.sin(angle), 0]
       const label = key === 'barnard' ? 'Barnard' : star.names[0]
       db[id] = {
@@ -71,6 +71,7 @@ export function addExoplanets(db: Catalog) {
         period,
         planetData: { method, mass, error, radius },
         d: radius === undefined ? 0 : radius * db.earth.d,
+        orbitAt: (turns) => point(phase * rad + 2 * Math.PI * turns),
         path: sample(point),
         pos: add(star.pos, point(phase * rad)),
         note:

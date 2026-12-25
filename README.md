@@ -13,6 +13,16 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Orbital motion in 0.8
+
+Open a system card such as `#earth-moon`, `#inner`, `#galilean`, `#neptune-moons`, `#pluto-charon` or `#trappist-1-system`. The model clock starts paused. Its play button moves the bodies, while the play button on the main timeline controls the journey. A short trail marks the direction of each orbit.
+
+- Select one of five speeds. The previous and next buttons move model time by one second of playback at that speed. You can step backwards past zero.
+- All 48 orbiting bodies share the same time offset. Leaving the system, closing its card, switching tabs or opening the ruler pauses playback. Visit a planet or use the ruler to inspect the selected configuration.
+- Reset in the card or click the time offset beside the object category to return to the initial configuration. The brand button resets both the journey and the model clock. Links identify destinations and do not include model time.
+
+The clock illustrates motion along fixed orbits. Zero corresponds to the initial atlas positions, with illustrative phases for some bodies. The clock does not predict transit or eclipse dates. See [SOURCES.md](SOURCES.md) for the model assumptions.
+
 ## Exoplanets in 0.7
 
 Open **Stellar neighbourhood → Nearby exoplanets** or follow `#exoplanets`. Choose `#proxima-system`, `#barnard-system` or `#trappist-1-system` to see the orbits of 13 confirmed planets across three red dwarfs. On the map, click a star’s name to see its card or the blue count to open its system. Hover over a planet to highlight its orbit. Use Backspace to retrace the flight.
