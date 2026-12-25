@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 08.2</div>
+      <div className="eyebrow">Beyond Space · 09</div>
       <h1>BEYOND°</h1>
       <p>
         {tr(
@@ -19,8 +19,8 @@ export function About({ lang }: { lang: Language }) {
       </p>
       <h3>
         {tr(
-          'Distances use 3D positions. The screen is an orthographic projection. Small dots are markers. The clock in the toolbar starts at six model hours per second. Click to pause or resume orbits. Right-click, hold the clock or tap the arrow to open the speed wheel. Exoplanet phases and surfaces are illustrative. Moon orbits are approximate.',
-          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. Точки обозначают мелкие объекты. Часы в верхней панели запускаются со скоростью 6 модельных часов в секунду. Левый клик останавливает движение и скрывает следы. Повторный клик продолжает движение. Чтобы выбрать скорость, нажми на стрелку, удерживай часы или кликни по ним правой кнопкой. Орбиты спутников приближённые. Фазы и поверхности экзопланет показаны условно.',
+          'Distances use 3D positions. The screen is an orthographic projection. The ruler estimates one-way and round-trip light times for fixed endpoints. It ignores cosmic expansion. Small dots are markers. The clock in the toolbar starts at six model hours per second. Click to pause or resume orbits. Right-click, hold the clock or tap the arrow to open the speed wheel. Exoplanet phases and surfaces are illustrative. Moon orbits are approximate.',
+          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. Линейка оценивает время пути света в одну сторону и обратно при неподвижных объектах, без учёта расширения Вселенной. Точки обозначают мелкие объекты. Часы в верхней панели запускаются со скоростью 6 модельных часов в секунду. Левый клик останавливает движение и скрывает следы. Повторный клик продолжает движение. Чтобы выбрать скорость, нажми на стрелку, удерживай часы или кликни по ним правой кнопкой. Орбиты спутников приближённые. Фазы и поверхности экзопланет показаны условно.',
         )}
       </h3>
       <p>

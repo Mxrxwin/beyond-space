@@ -1,3 +1,4 @@
+import { drawRuler } from './ruler.js'
 import { solarDetail } from './systems.js'
 import type { Body, Catalog, Vec3, Point, PaintState, Language } from '../atlas/types.js'
 import type { Survey } from '../atlas/survey.js'
@@ -231,6 +232,7 @@ export function renderer(db: Catalog) {
     hyp,
     p,
     shift,
+    rulerOffset = 0,
     time,
     orbitDays,
     film,
@@ -240,7 +242,7 @@ export function renderer(db: Catalog) {
   }: PaintState) {
     const scale = h / span,
       cx = (w - shift) / 2,
-      cy = h * 0.477
+      cy = h * 0.477 + rulerOffset
     const pos = (v: Vec3) => project(v, origin, scale, cx, cy)
     // Only the decorative sky moves. The extra margin keeps its edges offscreen.
     const depth = clamp(Math.log10((123e9 * LY) / span) / 20)
@@ -356,6 +358,8 @@ export function renderer(db: Catalog) {
     if (focus === 'virgo') {
       for (const id of show) if (id !== focus && !target!.children!.includes(id)) show.delete(id)
     }
+    // Keep selected endpoints when the normal scale filters collapse their system.
+    for (const id of measure) show.add(id)
     const list = [...show].map((id) => db[id])
     g.globalAlpha = 1 - end
     for (const o of list) {
@@ -405,7 +409,7 @@ export function renderer(db: Catalog) {
         target?.type === 'star')
     ) {
       survey.visible(span, origin, labelEdge, h, cx, cy, (s, x, y, intensity) => {
-        if (focus === s.id) return
+        if (show.has(s.id)) return
         const active = hover === s.id || measure.includes(s.id)
         const size = clamp(3.8 - s.mag * 0.38, 1.3, 4.2)
         g.globalAlpha = (1 - end) * intensity * (active ? 1 : clamp(1.08 - s.mag * 0.07, 0.42, 1))
@@ -436,6 +440,7 @@ export function renderer(db: Catalog) {
       if (r > h * 2.5 || x + bound < 0 || y + bound < 0 || x - bound > w || y - bound > h) continue
       const primary =
         o.id === focus ||
+        measure.includes(o.id) ||
         solar.includes(o.id) ||
         o.type !== 'star' ||
         span < Math.hypot(...o.pos) * 36 ||
@@ -484,13 +489,7 @@ export function renderer(db: Catalog) {
       if (measure.length) {
         const [x, y] = pos(db[measure[0]].pos),
           [u, v] = measure[1] ? pos(db[measure[1]].pos) : mouse
-        g.beginPath()
-        g.moveTo(x, y)
-        g.lineTo(u, v)
-        g.setLineDash([5, 5])
-        g.strokeStyle = '#c6edff'
-        g.stroke()
-        g.setLineDash([])
+        drawRuler(g, [x, y], [u, v], w, h, measure.length === 2)
       }
     }
     g.globalAlpha = 1

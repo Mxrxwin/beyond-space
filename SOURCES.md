@@ -1,5 +1,9 @@
 # Data and credits
 
+## Ruler and light time
+
+The ruler uses the same vacuum light speed as the object cards (299,792.458 km/s). It divides the current 3D center separation by this speed and doubles that estimate for a round trip. This geometric estimate omits motion during propagation, processing delays, gravitational effects and expansion. We omit times for coincident centers, the cosmic web, the CMB and separations of 100 million light years or more, matching the distance cutoff used for cards. Group markers represent model centers.
+
 ## Orbital motion
 
 The model clock advances mean anomaly using the catalogue period on each fixed ellipse, then solves Kepler’s equation as described in the [JPL approximate position formulae](https://ssd.jpl.nasa.gov/planets/approx_pos.html). Planetary elements are fitted at page load. Playback does not extrapolate secular rates, simulate perturbations, or model changing orbital planes. The Moon uses the initial low-order elements and a fixed period. Its position is used to correct the Earth–Moon barycentre at every step. Other moons and exoplanets follow illustrative circles. The frame tracks the parent body, and each short trail covers 8.5% of the orbital period in that frame. Globe texture rotation remains a visual effect independent of orbital time.

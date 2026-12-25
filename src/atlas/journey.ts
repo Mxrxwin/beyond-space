@@ -1,6 +1,6 @@
 import { createOrbitClock, orbitalRates, defaultRateIndex } from './clock.js'
 import { createSurvey, type Survey } from './survey.js'
-import { camera, stops, focusSpan, clamp, flightDuration, flightScene } from './camera.js'
+import { camera, stops, focusSpan, pairScene, clamp, flightDuration, flightScene } from './camera.js'
 import { LY, AU } from './orbits.js'
 import type { Catalog, Language, Scene, Point, Measurement } from './types.js'
 import type { renderer } from '../render/render.js'
@@ -36,6 +36,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     stack: Entry[] = [],
     mouse: Point = [-1, -1],
     measure: Measurement = [],
+    framed = false,
     saved = 0,
     zoom = 1,
     zoomTarget = 1
@@ -43,6 +44,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   let previous = performance.now(),
     flight: { from: Scene; anchor?: string; elapsed: number; duration?: number } | null = null,
     shift = 0,
+    rulerOffset = 0,
     clock = 0,
     lastLabel = '',
     lastFrame = 0
@@ -136,7 +138,21 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     playing = on
     invalidateUI()
   }
+  function framePair(on: boolean) {
+    if (framed === on || (on && measure.length !== 2)) return
+    transition()
+    framed = on
+    invalidateUI()
+  }
+  function measurePair(first: string, second: string) {
+    if (!measure.active || first === second || !resolveObject(first) || !resolveObject(second)) return
+    if (!hyp && (first === 'oort' || second === 'oort')) return
+    measure.splice(0, measure.length, first, second)
+    framePair(true)
+    invalidateUI()
+  }
   function tool(on: boolean) {
+    framePair(false)
     measure = []
     measure.active = on
     if (on) {
@@ -150,7 +166,10 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     const o = resolveObject(id)
     if (!o || (!hyp && id === 'oort')) return
     if (measure.active) {
-      if (measure.length === 2) measure.length = 0
+      if (measure.length === 2) {
+        framePair(false)
+        measure.length = 0
+      }
       if (!measure.includes(id)) measure.push(id)
       invalidateUI()
       return
@@ -174,6 +193,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     show(id)
   }
   function back() {
+    if (measure.active) return tool(false)
     if (!focus) {
       show(null)
       return
@@ -186,6 +206,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     show(prev?.panel || null)
   }
   function home() {
+    framePair(false)
     if (focus) {
       transition()
       p = goal = saved
@@ -204,6 +225,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     }
   }
   function scrub(delta: number) {
+    framePair(false)
     if (playing) play(false)
     if (!focus && panel) show(null)
     if (focus) {
@@ -269,6 +291,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   }
 
   function seek(v: number) {
+    framePair(false)
     if (focus) home()
     if (panel) show(null)
     play(false)
@@ -371,6 +394,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       panel,
       measure: [...measure],
       measuring: !!measure.active,
+      framed,
       orbitDays: orbits.days,
       orbitRunning,
       rateIndex,
@@ -380,7 +404,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       hint: p < 0.025 && !focus && !playing,
     }
   }
-  function draw(now: number, drawerWidth: number, height: number) {
+  function draw(now: number, drawerWidth: number, height: number, width = height) {
     const dt = clamp((now - previous) / 1000, 0, 0.08)
     previous = now
     if (playing) {
@@ -394,6 +418,10 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     p += (goal - p) * mix
     if (Math.abs(goal - p) < 0.000025) p = goal
     const on = panel ? drawerWidth : 0
+    // Put the tracked pair below the ruler, with space above the playback rail.
+    const offset = framed ? height * 0.112 : 0
+    rulerOffset += (offset - rulerOffset) * mix
+    if (Math.abs(offset - rulerOffset) < 0.2) rulerOffset = offset
     shift += (on - shift) * mix
     if (Math.abs(on - shift) < 0.2) shift = on
     const cam = camera(p, hyp),
@@ -406,6 +434,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       zoom === zoomTarget &&
       p === goal &&
       shift === on &&
+      rulerOffset === offset &&
       !flight
     )
       return
@@ -417,7 +446,9 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       origin = focus ? o.pos : db.earth.pos
     if (!reduce) clock += clamp((now - lastPaintTime) / 1000, 0, 0.08)
     lastPaintTime = now
-    const destination = { span, origin }
+    const destination = framed
+      ? pairScene(db[measure[0]], db[measure[1]], width, height)
+      : { span, origin }
     if (flight) {
       const from = flight.anchor ? { span: flight.from.span, origin: db[flight.anchor].pos } : flight.from
       flight.duration ??= flightDuration(from, destination)
@@ -429,10 +460,11 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     view.paint({
       ...scene,
       lang,
-      focus,
+      focus: framed ? null : focus,
       hyp,
-      p,
+      p: framed ? 0 : p,
       shift,
+      rulerOffset,
       time: clock,
       orbitDays: orbitRunning ? orbits.days : undefined,
       film,
@@ -453,12 +485,13 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     dirty = false
     lastLabel = label
     const hidden =
-      (!focus && p >= 0.986) ||
-      !!(
-        focus &&
-        !o.d &&
-        (o.type === 'quasar' || o.type === 'exoplanet' || (o.type === 'star' && scene.span < LY * 0.01))
-      )
+      !framed &&
+      ((!focus && p >= 0.986) ||
+        !!(
+          focus &&
+          !o.d &&
+          (o.type === 'quasar' || o.type === 'exoplanet' || (o.type === 'star' && scene.span < LY * 0.01))
+        ))
     const km = (scene.span * 125) / height,
       unit = km >= LY * 0.1 ? LY : km >= AU * 0.1 ? AU : 1
     const base = unit * 10 ** Math.floor(Math.log10(km / unit))
@@ -494,6 +527,8 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     play,
     reset,
     tool,
+    framePair,
+    measurePair,
     about,
     seek,
     sound,

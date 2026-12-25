@@ -79,6 +79,7 @@ export interface PaintState extends Scene {
   hyp: boolean
   p: number
   shift: number
+  rulerOffset?: number
   time: number
   orbitDays?: number
   film: boolean

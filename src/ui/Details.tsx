@@ -81,7 +81,7 @@ export function length(km: number, l: Language) {
             : [1, 'km', 'км']
   return format(km / units[0], l) + ' ' + units[1 + l]
 }
-function travel(km: number, l: Language) {
+export function travel(km: number, l: Language) {
   const t = km / 299792.458
   const [s, a, b]: [number, string, string] =
     t >= 31557600

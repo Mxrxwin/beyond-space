@@ -2,7 +2,7 @@ import { OrbitClock } from './OrbitClock.js'
 import { useLayoutEffect, useState } from 'react'
 import { types } from '../atlas/catalog.js'
 import { stops, clamp } from '../atlas/camera.js'
-import { distance } from '../atlas/orbits.js'
+import { Ruler } from './Ruler.js'
 import type { Journey, Snapshot } from '../atlas/journey.js'
 import { Details, length } from './Details.js'
 import { Icon, type SymbolName } from './Icon.js'
@@ -106,7 +106,7 @@ function Header({ state, journey }: Props) {
           />
         </nav>
       </header>
-      <div id="history" hidden={!focus}>
+      <div id="history" hidden={!focus || state.measuring}>
         <Button id="back" symbol="back" label={tr('Back', 'Назад')} action={journey.back} text />
         <Button
           id="home"
@@ -119,32 +119,6 @@ function Header({ state, journey }: Props) {
     </>
   )
 }
-function Ruler({ state, journey }: Props) {
-  const { lang, measure, db } = state
-  const [a, b] = measure.map((id) => db[id])
-  const model = a?.planetData || b?.planetData
-  return (
-    <div id="measure" hidden={!state.measuring} onClick={() => journey.tool(false)}>
-      <span>
-        {b
-          ? a.names[lang] +
-            ' ↔ ' +
-            b.names[lang] +
-            ' · ' +
-            length(distance(a.pos, b.pos), lang) +
-            (model ? (lang ? ' · модель' : ' · model') : '')
-          : a
-            ? a.names[lang] + ' · ' + (lang ? 'Выбери второй объект' : 'Select a second object')
-            : lang
-              ? 'Выбери два объекта'
-              : 'Select two objects'}
-      </span>
-      <button aria-label={lang ? 'Закрыть' : 'Close'}>
-        <Icon name="close" />
-      </button>
-    </div>
-  )
-}
 function Timeline({ state, journey }: Props) {
   const { lang, db, id, step, playing, end, hint } = state
   const tr = (a: string, b: string) => (lang ? b : a)
@@ -152,7 +126,7 @@ function Timeline({ state, journey }: Props) {
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
     <>
-      <section id="end" hidden={!end}>
+      <section id="end" hidden={!end || state.framed}>
         <div id="endLabel">
           {tr('Diameter of the observable universe', 'Диаметр наблюдаемой Вселенной')}
         </div>
@@ -164,7 +138,7 @@ function Timeline({ state, journey }: Props) {
         </button>
       </section>
       <footer>
-        <div id="meta" hidden={end}>
+        <div id="meta" hidden={end || state.framed}>
           <div id="category">
             {id === 'earth'
               ? tr('Terrestrial planet', 'Планета земной группы')
@@ -177,7 +151,7 @@ function Timeline({ state, journey }: Props) {
             <Icon name="arrow" />
           </button>
         </div>
-        <div id="hint" style={{ opacity: hint ? 1 : 0 }}>
+        <div id="hint" style={{ opacity: hint && !state.measuring ? 1 : 0 }}>
           <Icon name="mouse" />
           {tr('Scroll to explore', 'Прокрути, чтобы начать')}
         </div>
@@ -318,7 +292,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   if (location.hash) void journey.deepLink()
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
-    const result = journey.draw(now, drawer.offsetWidth, innerHeight)
+    const result = journey.draw(now, drawer.offsetWidth, innerHeight, innerWidth)
     if (!result) return
     if (result.state) update(result.state)
     const { p, hidden, value, lang, width } = result

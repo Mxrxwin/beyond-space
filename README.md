@@ -13,6 +13,12 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Light travel time in 0.9
+
+Open the ruler in the top toolbar. Pick two objects on the map, or try one of four shortcuts (Earth–Moon, Earth–Mars, Sun–Neptune and Sun–Proxima Centauri). **Fit both** tracks the midpoint of the pair as they orbit. **Return** restores the original view and keeps the measurement. **New pair** clears the selection. Escape closes the ruler.
+
+Distance uses the 3D coordinates of the two centers, even when they appear close in projection. One-way and round-trip light times are estimates for the current positions held fixed. Change the orbital speed to see the values evolve or pause to inspect them. At cosmological scales the ruler shows distance alone.
+
 ## Global orbital clock in 0.8.2
 
 The clock beside the ruler starts at **6h/s**. All 48 orbiting bodies share one clock. Opening a card, changing destinations or using the ruler preserves both speed and playback state. The journey timeline has a separate play button.

@@ -1,6 +1,6 @@
 import type { Body, Catalog, Vec3, Scene, Point } from '../atlas/types.js'
 import { lensExtent } from '../render/optics.js'
-import { AU, LY, distance } from './orbits.js'
+import { AU, LY, distance, add, mult } from './orbits.js'
 export const stops: [number, number, string][] = [
   [0, 20700, 'earth'],
   [0.1, 1.28e6, 'earth'],
@@ -30,6 +30,16 @@ export function camera(p: number, hyp = true) {
   if (p >= 0.986) id = 'cmb'
   return { span, id, n }
 }
+// Use the 3D separation rather than changing zoom as the viewing angle changes.
+// The midpoint stays on screen even when both bodies move.
+export function pairScene(a: Body, b: Body, width: number, height: number): Scene {
+  const clearance = distance(a.pos, b.pos) + Math.max(a.d, b.d)
+  return {
+    origin: mult(add(a.pos, b.pos), 0.5),
+    span: Math.max(1, clearance) * Math.max(2.45, (1.55 * height) / Math.max(width, 1)),
+  }
+}
+
 export function focusSpan(o: Body, db: Catalog) {
   // Keep the framing constant as Eris moves towards or away from the Sun.
   if (o.id === 'dwarfs') return o.d * 1.55
