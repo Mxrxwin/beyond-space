@@ -403,7 +403,11 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     lastLabel = label
     const hidden =
       (!focus && p >= 0.986) ||
-      !!(focus && !o.d && (o.type === 'quasar' || (o.type === 'star' && scene.span < LY * 0.01)))
+      !!(
+        focus &&
+        !o.d &&
+        (o.type === 'quasar' || o.type === 'exoplanet' || (o.type === 'star' && scene.span < LY * 0.01))
+      )
     const km = (scene.span * 125) / height,
       unit = km >= LY * 0.1 ? LY : km >= AU * 0.1 ? AU : 1
     const base = unit * 10 ** Math.floor(Math.log10(km / unit))

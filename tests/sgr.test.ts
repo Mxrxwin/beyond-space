@@ -7,7 +7,7 @@ import { renderer } from '../src/render/render.js'
 import { AU, add } from '../src/atlas/orbits.js'
 
 const db = catalog(new Date('2026-12-19T00:00:00Z'))
-function instrument(gl: object | null = null) {
+function instrument(gl: object | null = null, width = 1440, height = 900, lang: 0 | 1 = 0) {
   const stats = {
     labels: new Map<string, Point>(),
     lines: 0,
@@ -43,8 +43,8 @@ function instrument(gl: object | null = null) {
   })
   const sky = node()
   Object.assign(globalThis, {
-    innerWidth: 1440,
-    innerHeight: 900,
+    innerWidth: width,
+    innerHeight: height,
     devicePixelRatio: 2,
     Image: class {},
     window: { addEventListener: noop },
@@ -58,7 +58,7 @@ function instrument(gl: object | null = null) {
       focus: o.id,
       shift: 432,
       time,
-      lang: 0,
+      lang,
       p: 0.69,
       mouse: [0, 0],
       film: false,
@@ -182,4 +182,55 @@ test('Saturn, the hidden moon count and the rings have independent hit areas', (
   const r = (900 * db.saturn.d) / (2 * focusSpan(db.saturn, db))
   assert.equal(view.hit(504 + Math.cos(0.28) * 1.8 * r, 429.3 - Math.sin(0.28) * 1.8 * r), 'saturn')
   assert.notEqual(view.hit(504, 429.3 - 1.8 * r), 'saturn')
+})
+
+test('stellar count labels open the right planetary system and leave each star clickable', () => {
+  const { view, draw, stats } = instrument()
+  draw(db.exoplanets, 0)
+  assert.equal(stats.lines, 0)
+  for (const key of db.exoplanets.children!) {
+    const system = db[key],
+      star = db[system.parent!]
+    const [x, y] = stats.labels.get('+' + system.children!.length)!
+    assert.equal(view.hit(x + 2, y - 3), key)
+    const [u, v] = project(star.pos, db.exoplanets.pos, 900 / focusSpan(db.exoplanets, db), 504, 429.3)
+    assert.equal(view.hit(u, v), star.id)
+  }
+})
+test('each system fits all orbital markers and labels beside the drawer', () => {
+  for (const key of db.exoplanets.children!) {
+    const { view, draw, stats } = instrument(),
+      group = db[key]
+    draw(group, 0)
+    assert.equal(stats.lines, group.children!.length * 161)
+    assert.equal(view.hit(504, 429.3), group.parent)
+    for (const id of group.children!) {
+      const [x, y] = project(db[id].pos, group.pos, 900 / focusSpan(group, db), 504, 429.3)
+      assert.equal(view.hit(x, y), id)
+      const name = db[id].names[0]
+      assert.ok(stats.labels.has(name), name)
+      const [u, v] = stats.labels.get(name)!
+      assert.equal(view.hit(u + 2, v - 3), id)
+    }
+  }
+})
+
+test('Russian labels and markers stay clickable at 1280 × 720', () => {
+  for (const id of ['exoplanets', ...db.exoplanets.children!]) {
+    const { view, stats, draw } = instrument(null, 1280, 720, 1)
+    const group = db[id]
+    draw(group, 0)
+    const ids =
+      id === 'exoplanets'
+        ? group.children!.map((k) => db[k].parent!)
+        : [group.parent!, ...group.children!]
+    for (const key of ids) {
+      const label = db[key].names[1]
+      const xy = stats.labels.get(label)
+      assert.ok(xy, label)
+      assert.equal(view.hit(xy[0] + 1, xy[1] - 5), key)
+      const pt = project(db[key].pos, group.pos, 720 / focusSpan(group, db), 424, 720 * 0.477)
+      assert.equal(view.hit(...pt), key)
+    }
+  }
 })

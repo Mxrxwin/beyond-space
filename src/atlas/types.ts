@@ -5,6 +5,7 @@ export type Language = 0 | 1
 export type TextPair = [string, string]
 export type Kind =
   | 'planet'
+  | 'exoplanet'
   | 'dwarf'
   | 'moon'
   | 'star'
@@ -45,6 +46,11 @@ export interface Body {
   children?: string[]
   parent?: string
   satelliteGroup?: string
+  planetarySystem?: string
+  /** Host identifier in the NASA Exoplanet Archive. */
+  archive?: string
+  /** Earth units. Mass is M sin i for radial velocity measurements. */
+  planetData?: { method: 'transit' | 'rv'; mass: number; error: number; radius?: number }
   texture?: string | null
   a?: number
   period?: number

@@ -11,7 +11,6 @@ export function solarDetail(
   scale: number,
   project: (pos: Body['pos']) => Point,
 ) {
-  const counts = new Map<string, number>()
   if (target?.id === 'dwarfs' || target?.id === 'kuiper') {
     for (const id of target.children!) show.add(id)
     if (target.id === 'dwarfs') {
@@ -30,19 +29,32 @@ export function solarDetail(
   }
   if (target && target.type !== 'group' && target.type !== 'shell') show.add(target.id)
   if (target?.parent) show.add(target.parent)
+  return orbitingBodies(db, show, target, scale, project)
+}
+
+// Called after the stellar and Solar System visibility passes. The same
+// projected clearance rule applies to planets around a star and to moons.
+function orbitingBodies(
+  db: Catalog,
+  show: Set<string>,
+  target: Body | undefined,
+  scale: number,
+  project: (pos: Body['pos']) => Point,
+) {
+  const counts = new Map<string, number>()
   for (const id of [...show]) {
     const primary = db[id]
-    if (!primary.children || (primary.type !== 'planet' && primary.type !== 'dwarf')) continue
-    const key = primary.satelliteGroup
-    const moons = (key ? db[key] : primary).children!
+    const key = primary.satelliteGroup ?? primary.planetarySystem
+    if (!key && !((primary.type === 'planet' || primary.type === 'dwarf') && primary.children)) continue
+    const members = (key ? db[key] : primary).children!
     const expanded = key && target?.id === key && scale * db[key].d >= 100
     const [cx, cy] = project(primary.pos)
     const occupied: Point[] = []
-    for (const moon of moons) {
-      const [x, y] = project(db[moon].pos)
+    for (const member of members) {
+      const [x, y] = project(db[member].pos)
       if (
         !expanded &&
-        target?.id !== moon &&
+        target?.id !== member &&
         (Math.hypot(cx - x, cy - y) < Math.max(16, (primary.d * scale) / 2 + 7) ||
           occupied.some(([a, b]) => Math.hypot(a - x, b - y) < 15))
       ) {
@@ -50,7 +62,7 @@ export function solarDetail(
         continue
       }
       occupied.push([x, y])
-      show.add(moon)
+      show.add(member)
     }
   }
   return counts

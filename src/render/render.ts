@@ -106,7 +106,8 @@ export function renderer(db: Catalog) {
     const name = o.names[lang],
       active = hover === o.id
     g.font = (fixed ? '14' : '12') + 'px Helvetica Neue,Arial,sans-serif'
-    const count = counts.get(o.id)
+    const count = counts.get(o.id),
+      group = o.satelliteGroup ?? o.planetarySystem
     const suffix = count ? '+' + count : ''
     const textWidth = g.measureText(name).width + 12
     const width = textWidth + (count ? g.measureText(suffix).width + 10 : 0)
@@ -134,7 +135,7 @@ export function renderer(db: Catalog) {
         continue
       const b = { id: o.id, x: u, y: v, w: width, h: 22 }
       hits.unshift(b)
-      if (count) hits.unshift({ ...b, id: o.satelliteGroup!, x: u + textWidth, w: width - textWidth })
+      if (count) hits.unshift({ ...b, id: group!, x: u + textWidth, w: width - textWidth })
       boxes.push(b)
       g.save()
       g.shadowColor = 'black'
@@ -146,7 +147,7 @@ export function renderer(db: Catalog) {
       g.fillStyle = active ? '#fff' : fixed ? '#d6e0eb' : '#a9b0bc'
       g.fillText(name, u + 6, v + 15)
       if (count) {
-        g.fillStyle = hover === o.satelliteGroup ? 'white' : '#95d7ff'
+        g.fillStyle = hover === group ? 'white' : '#95d7ff'
         g.fillText(suffix, u + textWidth + 3, v + 15)
       }
       g.restore()
@@ -192,8 +193,9 @@ export function renderer(db: Catalog) {
     const sun = o.type === 'star',
       earth = o.id === 'earth'
     if (sun) glow(g, x, y, r * 1.95, o.color, 0.62)
-    const model = o.type === 'dwarf' || (o.type === 'moon' && o.id !== 'moon')
-    const light = lighting(project(db.sun.pos, o.pos, 1, 0, 0))
+    const model = o.type === 'exoplanet' || o.type === 'dwarf' || (o.type === 'moon' && o.id !== 'moon')
+    const source = o.type === 'exoplanet' ? db[o.parent!] : db.sun
+    const light = lighting(project(source.pos, o.pos, 1, 0, 0))
     const img =
       o.texture && (!model || r >= 14)
         ? sphere(
@@ -293,7 +295,6 @@ export function renderer(db: Catalog) {
       solar.slice(span >= 12 * AU ? 5 : 0).forEach((id) => show.add(id))
     if (span >= 12 * AU && span < 380 * AU) show.add('inner')
     if (span >= 380 * AU && span < 180 * LY) show.add('solar')
-    counts = solarDetail(db, show, target, span, scale, pos)
     if (focus === 'alpha' || db.alpha.children!.includes(focus ?? ''))
       db.alpha.children!.forEach((id) => show.add(id))
     if (span >= 1 * LY && span < 610 * LY) show.add('alpha')
@@ -308,6 +309,12 @@ export function renderer(db: Catalog) {
           show.add(o.id)
       for (const id of ['orion', 'crab', 'pleiades']) show.add(id)
     }
+    if (focus === 'exoplanets') {
+      show.clear()
+      show.add('solar')
+      for (const system of db.exoplanets.children!) show.add(db[system].parent!)
+    }
+    counts = solarDetail(db, show, target, span, scale, pos)
     if (span > 8e3 * LY && span < 3e8 * LY) {
       for (const o of core)
         if (o.type === 'galaxy' && span < Math.max(1e7 * LY, Math.hypot(...o.pos) * 28)) show.add(o.id)
@@ -363,13 +370,15 @@ export function renderer(db: Catalog) {
         continue
       g.beginPath()
       for (const [dx, dy] of orbit.points) g.lineTo(x + dx * scale, y + dy * scale)
-      g.strokeStyle = 'rgba(166,193,222,.23)'
-      g.lineWidth = 0.8
+      const highlight = hover === o.id || measure.includes(o.id)
+      g.strokeStyle = highlight ? 'rgba(177,222,255,.77)' : 'rgba(166,193,222,.23)'
+      g.lineWidth = highlight ? 1.4 : 0.8
       g.stroke()
     }
     const names: Label[] = []
     if (
       survey &&
+      focus !== 'exoplanets' &&
       (!focus ||
         group ||
         target?.type === 'cluster' ||
@@ -399,7 +408,8 @@ export function renderer(db: Catalog) {
       if (o.type === 'group') diam = 0
       if (o.type === 'cluster' && o.id === focus && !o.children)
         diam = Math.max(diam, Math.min(h * 0.56, o.d * 3 * scale))
-      if (!o.d && o.id === focus)
+      if (!o.d && o.id === focus && o.type === 'exoplanet') diam = db.earth.d * scale
+      else if (!o.d && o.id === focus)
         diam = (o.type === 'quasar' ? 4e12 * 0.94 : 1392700 * 1.85 * 0.49) * scale
       if (o.id === focus && o.type === 'black') diam *= lensExtent
       let r = diam / 2
@@ -410,7 +420,8 @@ export function renderer(db: Catalog) {
         solar.includes(o.id) ||
         o.type !== 'star' ||
         span < Math.hypot(...o.pos) * 36 ||
-        focus === 'alpha'
+        focus === 'alpha' ||
+        focus === 'exoplanets'
       const mode = layer(diam, primary)
       if (mode === 'hidden') continue
       if (mode === 'point') {

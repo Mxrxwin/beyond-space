@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 06</div>
+      <div className="eyebrow">Beyond Space · 07</div>
       <h1>BEYOND°</h1>
       <p>
         {tr(
@@ -19,8 +19,8 @@ export function About({ lang }: { lang: Language }) {
       </p>
       <h3>
         {tr(
-          'Distances use 3D positions. The screen is an orthographic projection. Small dots are markers. Planet positions are calculated on load. Moon orbits are approximate.',
-          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. Точки обозначают мелкие объекты. Планеты рассчитаны на дату загрузки, орбиты спутников приближённые.',
+          'Distances use 3D positions. The screen is an orthographic projection. Small dots are markers. Solar System planets are positioned on load. Exoplanet phases and surfaces are illustrative. Moon orbits are approximate.',
+          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. Точки обозначают мелкие объекты. Положения планет Солнечной системы рассчитаны на дату загрузки. Орбиты спутников приближённые. Фазы и поверхности экзопланет показаны условно.',
         )}
       </h3>
       <p>

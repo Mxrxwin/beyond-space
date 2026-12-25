@@ -13,6 +13,12 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Exoplanets in 0.7
+
+Open **Stellar neighbourhood → Nearby exoplanets** or follow `#exoplanets`. Choose `#proxima-system`, `#barnard-system` or `#trappist-1-system` to see the orbits of 13 confirmed planets across three red dwarfs. On the map, click a star’s name to see its card or the blue count to open its system. Hover over a planet to highlight its orbit. Use Backspace to retrace the flight.
+
+Try `#trappist-1-e` for a transit radius and `#proxima-b` for a radial velocity minimum mass. The six planets without a measured radius have an illustrative close-up with no scale bar. Their catalogue diameters remain unset. A ruler measurement involving an exoplanet is marked as a model result because orbital phases and orientations are illustrative. The catalogue and surface generator work offline.
+
 ## Solar System in 0.6
 
 The catalogue includes 22 moons and five dwarf planets. A blue count beside a planet shows how many satellite markers are hidden at the current scale. Click the number to frame the system, or the name to visit the planet. Use the card to select an individual moon even when its marker overlaps another. Try `#saturn-moons`, `#triton`, `#dwarfs`, `#pluto` and `#charon`.

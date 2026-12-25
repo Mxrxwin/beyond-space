@@ -39,6 +39,7 @@ export function focusSpan(o: Body, db: Catalog) {
     return 3.1 * Math.max(...(o.children ?? []).map((id) => distance(o.pos, db[id].pos)))
   if (['pleiades', 'virgo', 'andromeda', 'bode'].includes(o.id))
     return Math.max(o.d * 1.85, ...(o.children ?? []).map((id) => 3.1 * distance(o.pos, db[id].pos)))
+  if (o.type === 'exoplanet' && !o.d) return db.earth.d * 1.85
   if (o.id === 'jupiter') return o.d * 1.88
   if (o.id === 'earth') return o.d * 1.8
   if (o.id === 'sun') return o.d * 2.1

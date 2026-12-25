@@ -120,11 +120,17 @@ function Header({ state, journey }: Props) {
 function Ruler({ state, journey }: Props) {
   const { lang, measure, db } = state
   const [a, b] = measure.map((id) => db[id])
+  const model = a?.planetData || b?.planetData
   return (
     <div id="measure" hidden={!state.measuring} onClick={() => journey.tool(false)}>
       <span>
         {b
-          ? a.names[lang] + ' ↔ ' + b.names[lang] + ' · ' + length(distance(a.pos, b.pos), lang)
+          ? a.names[lang] +
+            ' ↔ ' +
+            b.names[lang] +
+            ' · ' +
+            length(distance(a.pos, b.pos), lang) +
+            (model ? (lang ? ' · модель' : ' · model') : '')
           : a
             ? a.names[lang] + ' · ' + (lang ? 'Выбери второй объект' : 'Select a second object')
             : lang
@@ -160,7 +166,7 @@ function Timeline({ state, journey }: Props) {
           <div id="category">
             {id === 'earth'
               ? tr('Terrestrial planet', 'Планета земной группы')
-              : id === 'solar'
+              : id === 'solar' || (o.type === 'group' && o.archive)
                 ? tr('Planetary system', 'Планетная система')
                 : types[o.type][lang]}
           </div>

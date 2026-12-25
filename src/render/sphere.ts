@@ -15,7 +15,7 @@ const air: Record<string, Vec3> = {
   triton: [0.06, 0.12, 0.18],
 }
 const vacuum: Vec3 = [0, 0, 0]
-// The sky-plane direction follows the projected Sun. A fixed forward
+// The sky-plane direction follows the projected host star. A fixed forward
 // component leaves enough of the lit hemisphere visible at every date.
 export function lighting([x, y]: Point): Vec3 {
   const d = Math.hypot(x, y)

@@ -1,9 +1,11 @@
+import { addExoplanets } from './exoplanets.js'
 import type { Body, Catalog, Kind, TextPair, Vec3 } from '../atlas/types.js'
 import { messierRows, commonNames } from '../data/messier.js'
 import { systems, dwarfs } from '../data/worlds.js'
 import { kepler, rad, orbit, satellite, AU, LY, add, sub, mult, equatorial } from './orbits.js'
 import { nearby } from '../data/nearby.js'
 export const types: Record<Kind, TextPair> = {
+  exoplanet: ['Exoplanet', 'Экзопланета'],
   planet: ['Planet', 'Планета'],
   dwarf: ['Dwarf planet', 'Карликовая планета'],
   moon: ['Natural satellite', 'Спутник'],
@@ -630,5 +632,6 @@ export function catalog(date = new Date()) {
   db.bode.children = members(82)
   db.near.children!.push('milky')
   db.pleiades.children = ['alcyone', 'atlas', 'maia', 'electra']
+  addExoplanets(db)
   return db
 }

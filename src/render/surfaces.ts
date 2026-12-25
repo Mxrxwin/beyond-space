@@ -40,6 +40,8 @@ export function surfacePixels(id: string, color: string) {
   const land = noise(8, 64),
     detail = noise(64, 512)
   const rgb = [1, 3, 5].map((k) => parseInt(color.slice(k, k + 2), 16))
+  const rocky = /^(trappist-1|barnard|proxima)-[b-h]$/.test(id)
+  const layered = ['trappist-1-c', 'trappist-1-g', 'barnard-b'].includes(id)
   const pixels = new Uint8ClampedArray(4 * w * h)
   for (let j = 0; j < w * h; j++) {
     const x = ((j % w) * Math.PI * 2) / w,
@@ -50,7 +52,19 @@ export function surfacePixels(id: string, color: string) {
     let value = 0.85 + 0.45 * t,
       red = 0,
       blue = 0
-    if (id === 'titan') {
+    if (layered) {
+      const relief = n + 0.14 * grain + 0.21 * Math.sin(lat * 5 + 0.85 * Math.sin(4 * x))
+      const strata = Math.sin(relief * 35)
+      value = 0.84 + 0.37 * relief + 0.06 * strata + 0.16 * grain
+      red = 12 * Math.tanh(relief * 6)
+      blue = 18 * Math.cos(relief * 9)
+    } else if (rocky) {
+      const bed = Math.tanh(8 * (t + 0.09 * Math.sin(9 * x + 3 * n)))
+      const ridge = Math.exp(-Math.abs(t) * 26)
+      value = 0.81 + 0.29 * t + 0.14 * bed + 0.15 * ridge
+      red = 18 * bed
+      blue = 11 * grain - 16 * bed
+    } else if (id === 'titan') {
       value = 0.91 + 0.06 * n + 0.03 * Math.sin(lat * 14 + n * 0.3) - 0.14 * lat * lat
       blue = lat * lat * 18
     } else if (id === 'io') {
@@ -79,13 +93,17 @@ export function surfacePixels(id: string, color: string) {
     pixels[j * 4 + 2] = rgb[2] * value + blue
     pixels[j * 4 + 3] = 255
   }
-  const count = ['titan', 'europa', 'enceladus', 'pluto', 'triton'].includes(id)
-    ? 0
-    : id === 'callisto'
-      ? 1900
-      : id === 'io'
-        ? 220
-        : 680
+  const count = layered
+    ? 70
+    : rocky
+      ? 170
+      : ['titan', 'europa', 'enceladus', 'pluto', 'triton'].includes(id)
+        ? 0
+        : id === 'callisto'
+          ? 1900
+          : id === 'io'
+            ? 220
+            : 680
   for (let j = 0; j < count; j++) {
     const x0 = Math.floor(random() * w),
       y0 = Math.floor((0.5 + Math.asin(2 * random() - 1) / Math.PI) * h)

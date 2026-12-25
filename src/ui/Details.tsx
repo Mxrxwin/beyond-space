@@ -213,6 +213,7 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
     'https://en.wikipedia.org/wiki/' +
     encodeURIComponent((o.wiki || wikiNames[id] || o.names[0]).replaceAll(' ', '_'))
   const src =
+    (id === 'exoplanets' || o.archive ? 'exoplanets/' : null) ||
     links[id] ||
     (o.type === 'planet'
       ? id + '/'
@@ -222,6 +223,18 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
           : o.parent + '/moons/'
         : topics[o.type])
   const dist = distance(o.pos, db.earth.pos)
+  if (o.planetData) {
+    const { method, mass, error, radius } = o.planetData
+    const rv = method === 'rv'
+    row('Host star', 'Звезда', db[o.parent!].names[l])
+    row('Detection', 'Метод', rv ? tr('Radial velocity', 'Лучевые скорости') : tr('Transit', 'Транзит'))
+    row(
+      rv ? 'Minimum mass' : 'Mass',
+      rv ? 'Минимальная масса' : 'Масса',
+      format(mass, l) + ' ± ' + format(error, l) + ' M⊕',
+    )
+    if (radius) row('Radius', 'Радиус', format(radius, l) + ' R⊕')
+  }
   if (o.hip) {
     row('Catalogue', 'Каталог', 'HIP ' + o.hip)
     row('Constellation', 'Созвездие', o.constellation!.replaceAll('_', ' '))
@@ -236,6 +249,7 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
     )
   if (o.type === 'black') row('Shadow Ø (no spin)', 'Ø тени без вращения', length(o.d * shadowRatio, l))
   if (o.a) row('Semi-major axis', 'Большая полуось', length(o.a, l))
+  if (o.planetData && o.a) row('Light from host star', 'Свет от звезды', travel(o.a, l))
   if (o.period) row('Orbital period', 'Период обращения', format(o.period, l) + tr(' days', ' сут.'))
   if (id === 'earth' || id === 'sun' || id === 'solar' || id === 'cmb')
     row(
@@ -274,9 +288,11 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
   if (o.ra != null && o.dec != null)
     row('RA / Dec (J2000)', 'RA / Dec (J2000)', o.ra.toFixed(3) + '° / ' + o.dec.toFixed(3) + '°')
   const children = (
-    o.type === 'moon' && o.parent
-      ? [o.parent, ...(db[o.parent].satelliteGroup ? [db[o.parent].satelliteGroup!] : [])]
-      : o.children || []
+    o.type === 'exoplanet' && o.parent
+      ? [db[o.parent].planetarySystem!, o.parent]
+      : o.type === 'moon' && o.parent
+        ? [o.parent, ...(db[o.parent].satelliteGroup ? [db[o.parent].satelliteGroup!] : [])]
+        : o.children || []
   ).filter((k) => hyp || k !== 'oort')
   const cutout = surveyImage(o)
   const eht = ehtImages[id]
@@ -331,8 +347,18 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
   const source = id === 'cmb' ? globalThis.window?.embedded?.cmb || srcImage : srcImage
   return (
     <>
-      <div className="eyebrow">{(o.morph ? morphologies[o.morph] : types[o.type])[l]}</div>
+      <div className="eyebrow">
+        {o.archive && o.type === 'group'
+          ? tr('Planetary system', 'Планетная система')
+          : (o.morph ? morphologies[o.morph] : types[o.type])[l]}
+      </div>
       <h1>{name}</h1>
+      {o.planetarySystem && (
+        <button data-object={o.planetarySystem} onClick={() => visit(o.planetarySystem!)}>
+          {tr('Explore orbits', 'Открыть орбиты')} · {db[o.planetarySystem].children!.length}
+          <Icon name="arrow" />
+        </button>
+      )}
       {source && (
         <figure>
           <img
@@ -365,6 +391,29 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
           </div>
         ))}
       </dl>
+      {o.archive && o.type === 'group' && (
+        <small>
+          {tr(
+            'Orbit sizes are to scale. The circles, viewing angle and positions along the orbits are illustrative.',
+            'Размеры орбит даны в масштабе. Круговая форма, угол обзора и положения планет на орбитах условны.',
+          )}
+        </small>
+      )}
+      {o.planetData && (
+        <small>
+          {o.d
+            ? tr(
+                'The surface and orbital phase are illustrative.',
+                'Поверхность и положение на орбите показаны условно.',
+              )
+            : tr(
+                'Radius unknown. Size, surface and orbital phase are illustrative.',
+                'Радиус неизвестен. Размер, поверхность и положение на орбите показаны условно.',
+              )}{' '}
+          {tr('M⊕ is one Earth mass.', 'M⊕ — масса Земли.')}
+          {o.d > 0 && tr(' R⊕ is one Earth radius.', ' R⊕ — радиус Земли.')}
+        </small>
+      )}
       {o.type === 'black' && (
         <small>
           {tr(
@@ -419,16 +468,29 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
       )}
       {!!children.length && (
         <>
-          <h3>{tr('Explore', 'Исследовать')}</h3>
+          <h3>
+            {o.archive && o.type === 'group'
+              ? tr('Planets · orbital period', 'Планеты · период обращения')
+              : tr('Explore', 'Исследовать')}
+          </h3>
           {children.map((k) => (
             <button key={k} data-object={k} onClick={() => visit(k)}>
               {db[k].names[l]}
-              <Icon name="arrow" />
+              {db[k].planetData ? (
+                <small>{format(db[k].period!, l) + tr(' days', ' сут.')}</small>
+              ) : (
+                <Icon name="arrow" />
+              )}
             </button>
           ))}
         </>
       )}
       <h3>{tr('Sources', 'Источники')}</h3>
+      {o.archive &&
+        link(
+          'https://exoplanetarchive.ipac.caltech.edu/overview/' + encodeURIComponent(o.archive),
+          'NASA Exoplanet Archive',
+        )}
       {link(nasa + src, 'NASA')}
       {more}
       {o.hip
@@ -436,7 +498,7 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
             'https://en.wikipedia.org/wiki/List_of_stars_in_' + encodeURIComponent(o.constellation!),
             'Wikipedia · ' + o.constellation!.replaceAll('_', ' '),
           )
-        : link(wiki, 'Wikipedia')}
+        : !o.planetData && link(wiki, 'Wikipedia')}
     </>
   )
 }
