@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Journey, Snapshot } from '../atlas/journey.js'
 import type { Survey } from '../atlas/survey.js'
 import { createSearch, designation } from '../atlas/search.js'
+import { canMeasure } from '../atlas/orbits.js'
 import { types } from '../atlas/catalog.js'
 import { Icon } from './Icon.js'
 
@@ -18,7 +19,10 @@ export function Search({ state, journey, close }: Props & { close: () => void })
   const list = useRef<HTMLDivElement>(null)
   const search = useMemo(() => createSearch(db, survey), [db, survey])
   const first = measuring && measure.length === 1 ? measure[0] : undefined
-  const results = useMemo(() => search(text, hyp, first), [text, search, hyp, first])
+  const results = useMemo(() => {
+    const matches = search(text, hyp, first)
+    return measuring ? matches.filter((o) => canMeasure(o.id)) : matches
+  }, [text, search, hyp, first, measuring])
   const current = Math.max(0, Math.min(selected, results.length - 1))
   const title = measuring
     ? first

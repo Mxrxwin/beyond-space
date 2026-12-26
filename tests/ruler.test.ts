@@ -5,12 +5,15 @@ import { project } from '../src/atlas/camera.js'
 import { AU, LY } from '../src/atlas/orbits.js'
 import { visibleLine } from '../src/render/ruler.js'
 import { diameters } from '../src/ui/Ruler.js'
-import { starAge, travel } from '../src/ui/Details.js'
+import { estimatedAge, travel } from '../src/ui/Details.js'
 
 test('one-way light time uses the 3D distance and localized units', () => {
   assert.equal(travel(299792.458, 0), '1 s')
   assert.equal(travel(AU, 0), '8.317 min')
   assert.equal(travel(LY, 0), '1 yr')
+  assert.equal(travel(LY, 1), '1 год')
+  assert.equal(travel(8.6 * LY, 1), '8,6 года')
+  assert.equal(travel(11 * LY, 1), '11 лет')
   assert.equal(travel(299792.458 * 45, 1), '45 с')
   assert.equal(travel(299792.458 * 90, 1), '1,5 мин')
 })
@@ -50,11 +53,11 @@ test('diameters compare known physical bodies in either order, never viewport si
   const ratio = diameters(db.earth, db.sun)!
   assert.equal(ratio.large.id, 'sun')
   assert.equal(ratio.small.id, 'earth')
-  assert.equal(ratio.ratio, 1392700 / 12742)
+  assert.equal(ratio.ratio, 1391400 / 12742)
   assert.deepEqual(diameters(db.sun, db.earth), ratio)
   for (const id of ['solar', 'alpha', 'proxima-b', 'oort', 'sgr', 'web', 'cmb'])
     assert.equal(diameters(db.earth, db[id]), undefined)
-  assert.match(starAge('sirius', 0)!, /225–250/)
-  assert.match(starAge('alpha-centauri-b', 1)!, /5,3 ± 0,3/)
-  assert.equal(starAge('vega', 1), undefined)
+  assert.match(estimatedAge('sirius', 0)!, /225–250/)
+  assert.match(estimatedAge('alpha-centauri-b', 1)!, /5,3 ± 0,3/)
+  assert.equal(estimatedAge('vega', 1), undefined)
 })

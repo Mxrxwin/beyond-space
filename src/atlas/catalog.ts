@@ -2,7 +2,19 @@ import { addExoplanets } from './exoplanets.js'
 import type { Body, Catalog, Kind, TextPair, Vec3 } from '../atlas/types.js'
 import { messierRows, commonNames } from '../data/messier.js'
 import { systems, dwarfs } from '../data/worlds.js'
-import { kepler, rad, orbit, satellite, AU, LY, add, sub, mult, equatorial } from './orbits.js'
+import {
+  kepler,
+  rad,
+  orbit,
+  satellite,
+  AU,
+  LY,
+  solarDiameter,
+  add,
+  sub,
+  mult,
+  equatorial,
+} from './orbits.js'
 import { nearby } from '../data/nearby.js'
 export const types: Record<Kind, TextPair> = {
   exoplanet: ['Exoplanet', 'Экзопланета'],
@@ -19,22 +31,23 @@ export const types: Record<Kind, TextPair> = {
   shell: ['Hypothesis', 'Гипотеза'],
   cmb: ['Cosmology', 'Космология'],
 }
+// Mean diameters in whole km and sidereal periods in days (JPL).
 const planets: [string, string, number, string, number, string, string][] = [
   [
     'mercury',
     'Меркурий',
     4879,
     '#bcb2a5',
-    87.97,
-    'A slow spin and a short year give Mercury two sunrises in three rotations.',
-    'За три оборота вокруг оси на Меркурии дважды восходит Солнце.',
+    87.96926,
+    'One solar day on Mercury lasts about 176 Earth days, or two Mercury years.',
+    'Солнечные сутки на Меркурии длятся около 176 земных суток. За это время планета дважды облетает Солнце.',
   ],
   [
     'venus',
     'Венера',
     12104,
     '#f5cf95',
-    224.7,
+    224.7008,
     'A dense carbon dioxide atmosphere traps heat beneath clouds of sulfuric acid.',
     'Под облаками серной кислоты плотная атмосфера из углекислого газа удерживает тепло.',
   ],
@@ -43,7 +56,7 @@ const planets: [string, string, number, string, number, string, string][] = [
     'Земля',
     12742,
     '#69b7ff',
-    365.26,
+    365.25636,
     'Liquid oceans cover about 71% of the surface. Earth is the only world where we have confirmed life.',
     'Океаны покрывают около 71% поверхности. Земля — единственная планета, где нам достоверно известна жизнь.',
   ],
@@ -52,25 +65,25 @@ const planets: [string, string, number, string, number, string, string][] = [
     'Марс',
     6779,
     '#f49162',
-    687,
+    686.9796,
     'Iron oxides give Mars its rust colour. Ancient river valleys trace the paths of flowing water.',
     'Оксиды железа придают Марсу рыжий цвет. Древние речные долины сохранили следы потоков воды.',
   ],
   [
     'jupiter',
     'Юпитер',
-    139820,
+    139822,
     '#edc590',
-    4332.6,
+    4332.82,
     'The largest planet has long-lived storms. Its four largest moons form a small system of their own.',
     'На крупнейшей планете годами бушуют штормы. Четыре крупнейших спутника образуют собственную систему.',
   ],
   [
     'saturn',
     'Сатурн',
-    116460,
+    116464,
     '#e5cb9e',
-    10759,
+    10755.7,
     'Countless fragments of water ice orbit the planet in a thin, bright ring system.',
     'Вокруг планеты обращаются бесчисленные кусочки льда. Они образуют тонкие яркие кольца.',
   ],
@@ -79,7 +92,7 @@ const planets: [string, string, number, string, number, string, string][] = [
     'Уран',
     50724,
     '#a9e6e9',
-    30687,
+    30687.15,
     'Uranus rotates almost on its side. Each pole can experience 42 years of continuous daylight.',
     'Уран вращается почти на боку. На каждом полюсе день длится около 42 земных лет.',
   ],
@@ -88,7 +101,7 @@ const planets: [string, string, number, string, number, string, string][] = [
     'Нептун',
     49244,
     '#6c9aff',
-    60190,
+    60190.03,
     'Winds on the most distant major planet can exceed 2,000 kilometres per hour.',
     'Ветер на самой далёкой большой планете может разгоняться до 2 000 километров в час.',
   ],
@@ -109,7 +122,7 @@ const moons: [string, string, number, number, number, number, string, string, st
     'io',
     'Ио',
     3643,
-    421700,
+    421800,
     106.07719,
     1.769138,
     '#e9ca65',
@@ -130,7 +143,7 @@ const moons: [string, string, number, number, number, number, string, string, st
   [
     'ganymede',
     'Ганимед',
-    5268,
+    5262,
     1070400,
     120.55883,
     7.154553,
@@ -291,14 +304,13 @@ export function catalog(date = new Date()) {
     names: ['Sun', 'Солнце'],
     type: 'star',
     pos: sun,
-    d: 1392700,
+    d: solarDiameter,
     color: '#ffcb72',
     texture: 'sun',
     note: [
       'Our star converts hydrogen into helium. Its light takes about eight minutes to reach Earth.',
       'Солнце превращает водород в гелий. Свет от него идёт до Земли около восьми минут.',
     ],
-    extra: '5 772 K',
   })
   for (const [id, ru, d, color, period, en, txt] of planets) {
     put({
@@ -390,7 +402,7 @@ export function catalog(date = new Date()) {
           'Alpha Centauri B': 0.86,
           Arcturus: 25.4,
         } as Record<string, number>
-      )[name] || 0) * 1392700
+      )[name] || 0) * solarDiameter
     put({
       id,
       names: [name, aliases[name] || name],
@@ -548,8 +560,8 @@ export function catalog(date = new Date()) {
     sun,
     93e9 * LY,
     [],
-    'The cosmic microwave background is light released about 380,000 years after the Big Bang. It reaches us from every direction. Expansion explains how the observable diameter can be about 93 billion light-years after 13.8 billion years. The last scattering surface lies inside the particle horizon.',
-    'Реликтовое излучение приходит со всех сторон. Этот свет освободился примерно через 380 тысяч лет после Большого взрыва. За 13,8 млрд лет пространство расширилось, поэтому диаметр наблюдаемой области сегодня около 93 млрд световых лет. Поверхность последнего рассеяния лежит внутри горизонта частиц.',
+    'The cosmic microwave background reaches us from every direction. It dates from the time when the universe cooled and became transparent. Space expanded as the light travelled, so the radius of the observable universe today exceeds 13.8 billion light-years.',
+    'Реликтовое излучение приходит к нам со всех сторон. Это свет той эпохи, когда Вселенная остыла и стала прозрачной. Пока свет шёл к нам, пространство расширялось. Поэтому радиус наблюдаемой Вселенной сегодня превышает 13,8 млрд световых лет.',
     'cmb',
   )
   for (const [id, ru, d, color, period, [a, e, i, n, w, M, epoch], en, txt] of dwarfs) {

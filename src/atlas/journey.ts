@@ -12,7 +12,7 @@ import {
   flightDuration,
   flightScene,
 } from './camera.js'
-import { LY, AU, distance } from './orbits.js'
+import { LY, AU, distance, canMeasure } from './orbits.js'
 import type { Catalog, Language, Scene, Point, Measurement } from './types.js'
 import type { renderer } from '../render/render.js'
 
@@ -187,7 +187,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     invalidateUI()
   }
   function measurePair(first: string, second: string) {
-    if (!measure.active || first === second) return
+    if (!measure.active || first === second || !canMeasure(first) || !canMeasure(second)) return
     if (!hyp && (first === 'oort' || second === 'oort')) return
     const a = resolveObject(first)
     const b = resolveObject(second)
@@ -210,6 +210,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     invalidateUI()
   }
   function visit(id: string, infoOnly = false) {
+    if (measure.active && !canMeasure(id)) return
     if (measure.active && measure.length === 1) return measurePair(measure[0], id)
     const o = resolveObject(id)
     if (!o || (!hyp && id === 'oort')) return

@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 15.1</div>
+      <div className="eyebrow">Beyond Space · 16</div>
       <h1 id="card-title">BEYOND°</h1>
       <p>
         {tr(
@@ -56,6 +56,12 @@ export function About({ lang }: { lang: Language }) {
         {tr(
           'Choose two objects on the map or through search to frame them together. The ruler measures between centres. The orthographic map omits depth, so the projected distance can be shorter. Light time assumes fixed positions and ignores cosmic expansion.',
           'Выбери два объекта на карте или через поиск, чтобы увидеть их вместе. Линейка измеряет расстояние между центрами. На ортографической проекции нет глубины, поэтому расстояние на карте может быть меньше. Время пути света рассчитано для неподвижных объектов без учёта расширения Вселенной.',
+        )}
+      </p>
+      <p>
+        {tr(
+          'Compare Earth and Mars to see their mean surface temperatures. For giant planets the ruler uses the atmosphere at about one bar.',
+          'Сравни Землю и Марс, чтобы увидеть среднюю температуру поверхности. Для планет-гигантов указана температура атмосферы при давлении около одного бара.',
         )}
       </p>
       <h3>{tr('Model limits', 'Границы модели')}</h3>

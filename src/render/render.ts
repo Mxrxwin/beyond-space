@@ -5,7 +5,7 @@ import type { Survey } from '../atlas/survey.js'
 import { background, stardust, drawReservoir, field, glow, singularity, deepField } from './art.js'
 import { createEffects } from './effects.js'
 import { lensExtent } from './optics.js'
-import { AU, LY } from '../atlas/orbits.js'
+import { AU, LY, solarDiameter } from '../atlas/orbits.js'
 import { clamp, project, layer, fadeIn } from '../atlas/camera.js'
 import { createRings, ringExtent, opacity, saturnRadius } from './rings.js'
 import { createSphere, lighting, loadImage } from './sphere.js'
@@ -541,7 +541,7 @@ export function renderer(db: Catalog) {
         diam = Math.max(diam, Math.min(h * 0.56, o.d * 3 * scale))
       if (!o.d && o.id === focus && o.type === 'exoplanet') diam = db.earth.d * scale
       else if (!o.d && o.id === focus)
-        diam = (o.type === 'quasar' ? 4e12 * 0.94 : 1392700 * 1.85 * 0.49) * scale
+        diam = (o.type === 'quasar' ? 4e12 * 0.94 : solarDiameter * 1.85 * 0.49) * scale
       if (o.id === focus && o.type === 'black') diam *= lensExtent
       let r = diam / 2
       const bound = o.id === 'saturn' ? r * ringExtent : r

@@ -1,6 +1,6 @@
 import type { Body, Catalog, Vec3, Scene, Point } from '../atlas/types.js'
 import { lensExtent } from '../render/optics.js'
-import { AU, LY, distance, add, mult } from './orbits.js'
+import { AU, LY, solarDiameter, distance, add, mult } from './orbits.js'
 export const stops: [number, number, string][] = [
   [0, 20700, 'earth'],
   [0.1, 1.28e6, 'earth'],
@@ -95,7 +95,7 @@ export function focusSpan(o: Body, db: Catalog) {
   if (o.id === 'saturn') return o.d * 4.1
   if (o.type === 'quasar') return 4e12
   if (o.type === 'black') return o.d * lensExtent
-  return (o.d || 1392700) * (o.type === 'group' ? 1.65 : 1.85)
+  return (o.d || solarDiameter) * (o.type === 'group' ? 1.65 : 1.85)
 }
 export function project(point: Vec3, origin: Vec3, scale: number, x: number, y: number): Point {
   const a = (point[0] - origin[0]) * scale,

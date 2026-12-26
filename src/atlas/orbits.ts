@@ -1,7 +1,10 @@
 import type { Vec3 } from '../atlas/types.js'
 export const AU = 149597870.7,
   LY = 9460730472580.8,
+  solarDiameter = 2 * 695700, // IAU 2015 B3 nominal radius in km
   rad = Math.PI / 180
+// These all-sky views use the origin for framing only.
+export const canMeasure = (id: string) => id !== 'web' && id !== 'cmb'
 export const add = (a: Vec3, b: Vec3) => a.map((v, i) => v + b[i]) as Vec3
 export const sub = (a: Vec3, b: Vec3) => a.map((v, i) => v - b[i]) as Vec3
 export const mult = (a: Vec3, s: number) => a.map((v) => v * s) as Vec3

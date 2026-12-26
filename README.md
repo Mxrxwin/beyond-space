@@ -13,6 +13,14 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Scientific data in 0.16
+
+Use the ruler to compare Earth and Mars. It shows both mean surface temperatures and their difference. Compare Earth with Jupiter to see the atmospheric pressure used for giant planets. Temperature comparisons appear only when the catalogue has a value for each world.
+
+Open the Oort Cloud card to compare the possible boundaries with the radii used to draw the cloud. At the last stop, the observable universe card separates the age at last scattering from the age today. The cosmic web and the observable universe remain searchable outside the ruler.
+
+[Data and credits](SOURCES.md) lists the source tables and model assumptions. Tests check the local catalogue, units, orbital geometry and both translations offline. They do not fetch live catalogues or verify the availability of external images.
+
 ## Direct zoom and sky transitions in 0.15.1
 
 Select a visible object such as Sirius from the stellar neighbourhood. Its projected position moves straight into the available view as the camera zooms. The field of view stays between the two endpoint scales. For widely separated close-ups, the old view fades into the star field and the destination fades in over a total of 0.74 seconds.

@@ -1,6 +1,6 @@
 // Radial profile in km from Saturn's centre, from the PDS Ring-Moon
 // Systems Node. Optical depth, colour and fine striations are illustrative.
-export const saturnRadius = 58230,
+export const saturnRadius = 58232,
   ringExtent = 2.44
 export function opacity(km: number) {
   if (km < 66900 || km > 140612) return 0

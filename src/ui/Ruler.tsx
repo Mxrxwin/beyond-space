@@ -5,7 +5,8 @@ import { distance, LY } from '../atlas/orbits.js'
 import type { Journey, Snapshot } from '../atlas/journey.js'
 import type { Body, Language } from '../atlas/types.js'
 import { Icon } from './Icon.js'
-import { format, length, starAge, travel } from './Details.js'
+import { temperatures } from '../data/temperatures.js'
+import { degrees, diameter, format, length, estimatedAge, travel } from './Details.js'
 
 const pairs = ['moon', 'sun']
 const physicalBodies = new Set(['planet', 'dwarf', 'moon', 'star', 'exoplanet'])
@@ -17,8 +18,10 @@ export function diameters(a: Body, b: Body) {
 
 function Comparison({ a, b, lang }: { a: Body; b: Body; lang: Language }) {
   const sizes = diameters(a, b)
-  const ages = [a, b].filter((o) => starAge(o.id, lang))
-  if (!sizes && !ages.length) return null
+  const ages = [a, b].map((o) => ({ o, age: estimatedAge(o.id, lang) })).filter((item) => item.age)
+  const first = temperatures[a.id],
+    second = temperatures[b.id]
+  if (!sizes && !ages.length && !(first && second)) return null
   return (
     <div className="comparison">
       {sizes && (
@@ -35,17 +38,46 @@ function Comparison({ a, b, lang }: { a: Body; b: Body; lang: Language }) {
               <div className="diameter-track" aria-hidden="true">
                 <i style={{ backgroundColor: o.color, width: (100 * o.d) / sizes.large.d + '%' }} />
               </div>
-              <span>{length(o.d, lang)}</span>
+              <span>{diameter(o, lang)}</span>
             </div>
           ))}
         </>
       )}
-      {ages.map((o) => (
-        <div className="age-row" key={o.id}>
+      {first && second && (
+        <>
+          <div className="comparison-label">
+            <span>{lang ? 'Средняя температура' : 'Mean temperature'}</span>
+            <strong>Δ ≈ {Math.abs(first.celsius - second.celsius)} °C</strong>
+          </div>
+          {[
+            { o: a, t: first },
+            { o: b, t: second },
+          ].map(({ o, t }) => {
+            const level =
+              t.level === 'surface'
+                ? lang
+                  ? 'поверхность'
+                  : 'surface'
+                : lang
+                  ? 'атмосфера, ≈ 1 бар'
+                  : 'atmosphere, ≈ 1 bar'
+            return (
+              <div className="comparison-row" key={o.id}>
+                <span>
+                  {o.names[lang]} · {level}
+                </span>
+                <span>{degrees(t)}</span>
+              </div>
+            )
+          })}
+        </>
+      )}
+      {ages.map(({ o, age }) => (
+        <div className="comparison-row" key={o.id}>
           <span>
             {o.names[lang]} · {lang ? 'возраст' : 'age'}
           </span>
-          <span>≈ {starAge(o.id, lang)}</span>
+          <span>≈ {age}</span>
         </div>
       ))}
     </div>
@@ -164,9 +196,11 @@ export function Ruler({
   const km = b ? distance(a.pos, b.pos) : 0
   const projected = b ? Math.min(km, Math.hypot(...project(b.pos, a.pos, 1, 0, 0))) : 0
   const centers = measure.some((id) => ['group', 'shell'].includes(db[id].type))
-  const hasLight = km > 0 && km < 1e8 * LY && !measure.includes('cmb') && !measure.includes('web')
+  const hasLight = km > 0 && km < 1e8 * LY
+  const model = centers || measure.some((id) => db[id].orbitAt)
+  const comoving = measure.some((id) => db[id].type === 'quasar')
   const heading = b
-    ? names(a, b) + (a.planetData || b.planetData ? tr(' · model', ' · модель') : '')
+    ? names(a, b) + (model ? tr(' · model', ' · модель') : '')
     : a
       ? a.names[lang] + ' · ' + tr('Select a second object', 'Выбери второй объект')
       : tr('Select two objects', 'Выбери два объекта')
@@ -224,7 +258,11 @@ export function Ruler({
             <>
               <dl className="measure-values">
                 <div>
-                  <dt>{tr('3D distance', 'В пространстве')}</dt>
+                  <dt>
+                    {comoving
+                      ? tr('Comoving · 3D', 'Сопутствующее · 3D')
+                      : tr('3D distance', 'В пространстве')}
+                  </dt>
                   <dd>{length(km, lang)}</dd>
                 </div>
                 <div>

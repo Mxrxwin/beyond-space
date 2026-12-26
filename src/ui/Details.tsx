@@ -1,4 +1,5 @@
 import type { Body, Catalog, TextPair, Language } from '../atlas/types.js'
+import { temperatures, type Temperature } from '../data/temperatures.js'
 import { Icon } from './Icon.js'
 import { shadowRatio } from '../render/optics.js'
 import { morphologies } from '../data/messier.js'
@@ -35,7 +36,10 @@ const topics: Record<string, string> = {
 }
 const links: Record<string, string> = {
   moon: 'moon/',
-  sun: 'sun/',
+  sun: 'sun/facts/',
+  mercury: 'mercury/facts/',
+  oort: 'solar-system/oort-cloud/facts/',
+  cmb: 'universe/glossary/',
   earth: 'earth/',
   dwarfs: 'dwarf-planets/',
   kuiper: 'solar-system/kuiper-belt/',
@@ -68,6 +72,11 @@ const formats = ['en-US', 'ru-RU'].map(
 export function format(n: number, l: Language) {
   return formats[l].format(n)
 }
+const yearForms = new Intl.PluralRules('ru-RU', { maximumSignificantDigits: 4 })
+function years(n: number) {
+  const form = yearForms.select(n)
+  return form === 'one' ? 'год' : form === 'many' ? 'лет' : 'года'
+}
 export function length(km: number, l: Language) {
   const units: [number, string, string] =
     km >= 1e9 * LY
@@ -75,17 +84,35 @@ export function length(km: number, l: Language) {
       : km >= 1e6 * LY
         ? [LY * 1e6, 'M ly', 'млн св. лет']
         : km >= LY * 0.08
-          ? [LY, 'ly', 'св. лет']
+          ? [LY, 'ly', l ? 'св. ' + years(km / LY) : '']
           : km >= AU * 0.1
             ? [AU, 'AU', 'а.е.']
             : [1, 'km', 'км']
   return format(km / units[0], l) + ' ' + units[1 + l]
 }
+const decimalFormats = ['en-US', 'ru-RU'].map((locale) => new Intl.NumberFormat(locale))
+function diameterLabel(o: Body): TextPair {
+  if (o.type === 'black') return ['Horizon Ø (no spin)', 'Ø горизонта без вращения']
+  if (o.id === 'sun') return ['Nominal diameter', 'Номинальный диаметр']
+  if (o.id === 'haumea') return ['Equatorial diameter', 'Экваториальный диаметр']
+  if (o.id === 'cmb') return ['Observable diameter today', 'Диаметр наблюдаемой области сегодня']
+  if (o.type === 'planet') return ['Mean diameter', 'Средний диаметр']
+  return ['Estimated diameter', 'Оценка диаметра']
+}
+export function diameter(o: Body, l: Language) {
+  // Preserve whole kilometres for local bodies without inventing precision for derived sizes.
+  if (o.id === 'sun' || ['planet', 'moon', 'dwarf'].includes(o.type))
+    return decimalFormats[l].format(o.d) + (l ? ' км' : ' km')
+  return length(o.d, l)
+}
+export function degrees(t: Temperature) {
+  return String(t.celsius).replace('-', '−') + ' °C'
+}
 export function travel(km: number, l: Language) {
   const t = km / 299792.458
   const [s, a, b]: [number, string, string] =
     t >= 31557600
-      ? [31557600, 'yr', 'лет']
+      ? [31557600, 'yr', l ? years(t / 31557600) : '']
       : t >= 86400
         ? [86400, 'd', 'дн.']
         : t >= 3600
@@ -95,9 +122,10 @@ export function travel(km: number, l: Language) {
             : [1, 's', 'с']
   return format(t / s, l) + ' ' + [a, b][l]
 }
-// Model ages are only shown for systems with a documented estimate.
-export function starAge(id: string, l: Language) {
-  if (id === 'sun') return l ? '4,6 млрд лет' : '4.6 billion yr'
+// Only objects with a documented estimate have an age in the atlas.
+export function estimatedAge(id: string, l: Language) {
+  if (id === 'earth') return format(4.54, l) + (l ? ' млрд лет' : ' billion yr')
+  if (id === 'sun' || id === 'solar') return l ? '4,6 млрд лет' : '4.6 billion yr'
   if (id === 'sirius') return l ? '225–250 млн лет' : '225–250 million yr'
   if (id === 'alpha-centauri-a' || id === 'alpha-centauri-b')
     return l ? '5,3 ± 0,3 млрд лет' : '5.3 ± 0.3 billion yr'
@@ -249,33 +277,64 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
   }
   if (o.mag != null) row('Apparent magnitude', 'Видимая звёздная величина', format(o.mag, l))
   if (o.arcmin) row('Angular size', 'Угловой размер', format(o.arcmin, l) + '′')
-  if (o.d && !['group', 'shell'].includes(o.type))
-    row(
-      o.type === 'black' ? 'Horizon Ø (no spin)' : o.number ? 'Estimated diameter' : 'Diameter',
-      o.type === 'black' ? 'Ø без вращения' : o.number ? 'Оценка диаметра' : 'Диаметр',
-      length(o.d, l),
-    )
+  if (o.d && !['group', 'shell'].includes(o.type)) {
+    row(...diameterLabel(o), diameter(o, l))
+  }
   if (o.type === 'black') row('Shadow Ø (no spin)', 'Ø тени без вращения', length(o.d * shadowRatio, l))
+  const temperature = temperatures[id]
+  if (temperature) {
+    const value = '≈ ' + degrees(temperature)
+    if (temperature.level === 'surface')
+      row('Mean surface temperature', 'Средняя температура поверхности', value)
+    else
+      row('Mean atmospheric temperature at ≈ 1 bar', 'Средняя температура атмосферы при ≈ 1 бар', value)
+  }
+  if (id === 'sun')
+    row('Nominal effective temperature', 'Номинальная эффективная температура', format(5772, l) + ' K')
   if (o.a) row('Semi-major axis', 'Большая полуось', length(o.a, l))
   if (o.planetData && o.a) row('Light from host star', 'Свет от звезды', travel(o.a, l))
-  if (o.period) row('Orbital period', 'Период обращения', format(o.period, l) + tr(' days', ' сут.'))
-  const age = starAge(id, l)
+  if (o.period)
+    row('Orbital period', 'Период обращения', decimalFormats[l].format(o.period) + tr(' days', ' сут.'))
+  const age = estimatedAge(id, l)
   if (age) row('Estimated age', 'Оценка возраста', age)
-  if (id === 'earth' || id === 'solar' || id === 'cmb')
-    row(
-      'Age',
-      'Возраст',
-      (id === 'earth' ? '4.54' : id === 'cmb' ? '13.8' : '4.6') + tr(' billion yr', ' млрд лет'),
-    )
   if (id === 'earth') {
-    row('Mass', 'Масса', '5.97 × 10²⁴ ' + tr('kg', 'кг'))
-    row('Axial tilt', 'Наклон оси', '23.44°')
+    row('Mass', 'Масса', format(5.97, l) + ' × 10²⁴ ' + tr('kg', 'кг'))
+    row('Axial tilt', 'Наклон оси', format(23.44, l) + '°')
   }
-  if (id === 'oort')
-    row('Estimated extent', 'Оценка границ', tr('5,000–100,000 AU', '5 000–100 000 а.е.'))
+  if (id === 'cmb') {
+    row(
+      'Age of the universe today',
+      'Возраст Вселенной сегодня',
+      '≈ ' + format(13.8, l) + tr(' billion yr', ' млрд лет'),
+    )
+    row(
+      'Age at last scattering',
+      'Возраст Вселенной при последнем рассеянии',
+      tr('≈ 380,000 yr', '≈ 380 000 лет'),
+    )
+    row(
+      'Mean CMB temperature today',
+      'Средняя температура реликтового излучения сегодня',
+      '≈ ' + format(2.725, l) + ' K',
+    )
+  }
+  if (id === 'oort') {
+    row('Possible inner edge', 'Возможная внутренняя граница', tr('2,000–5,000 AU', '2 000–5 000 а.е.'))
+    row(
+      'Possible outer edge',
+      'Возможная внешняя граница',
+      tr('10,000–100,000 AU', '10 000–100 000 а.е.'),
+    )
+    row(
+      'Model radii from the Sun',
+      'Радиусы от Солнца в модели',
+      tr('5,000–100,000 AU', '5 000–100 000 а.е.'),
+    )
+  }
   if (dist && o.type !== 'group' && o.type !== 'shell' && id !== 'cmb') {
     if (o.high != null && o.low != null && o.high > o.low)
       row('Distance range', 'Диапазон расстояний', length(o.low * LY, l) + ' – ' + length(o.high * LY, l))
+    else if (o.type === 'quasar') row('Comoving distance', 'Сопутствующее расстояние', length(dist, l))
     else row('From Earth', 'От Земли', length(dist, l))
     if (dist < 1e8 * LY)
       row(
@@ -284,19 +343,20 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
         (o.high != null && o.low != null && o.high > o.low ? '≈ ' : '') + travel(dist, l),
       )
   }
-  if (o.extra)
-    row(
-      ...((o.type === 'black'
-        ? ['Mass', 'Масса']
-        : id === 'sun'
-          ? ['Temperature', 'Температура']
-          : o.type === 'star'
-            ? ['Spectral class', 'Спектр']
-            : ['Designation / z', 'Обозначение / z']) as TextPair),
-      o.extra,
-    )
+  if (o.extra) {
+    const numeric = l ? o.extra.replace('.', ',') : o.extra
+    if (o.type === 'black') row('Mass', 'Масса', numeric)
+    else if (o.type === 'quasar') row('Redshift', 'Красное смещение', numeric)
+    else if (o.type === 'star') row('Spectral class', 'Спектральный класс', o.extra)
+    else if (id === 'milky') row('Galaxy type', 'Тип галактики', o.extra)
+    else row('Designation', 'Обозначение', o.extra)
+  }
   if (o.ra != null && o.dec != null)
-    row('RA / Dec (J2000)', 'RA / Dec (J2000)', o.ra.toFixed(3) + '° / ' + o.dec.toFixed(3) + '°')
+    row(
+      'RA / Dec (J2000)',
+      'RA / Dec (J2000)',
+      decimalFormats[l].format(o.ra) + '° / ' + decimalFormats[l].format(o.dec) + '°',
+    )
   const children = (
     o.type === 'exoplanet' && o.parent
       ? [db[o.parent].planetarySystem!, o.parent]
@@ -322,6 +382,46 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
         ? link('https://images.nasa.gov/details/' + img, 'NASA · ' + img)
         : null,
   ]
+  if (temperature)
+    more.push(
+      link(nasa + 'resource/solar-system-temperatures/', tr('NASA · Temperatures', 'NASA · Температуры')),
+    )
+  if (id === 'sun')
+    more.push(
+      link(
+        'https://arxiv.org/abs/1510.07674',
+        tr('IAU · Nominal constants', 'МАС · Номинальные постоянные'),
+      ),
+    )
+  if (id === 'solar') more.push(link(nasa + 'sun/facts/', tr('NASA · Formation', 'NASA · Формирование')))
+  if (id === 'earth')
+    more.push(
+      link(
+        'https://pubs.usgs.gov/gip/geotime/age.html',
+        tr('USGS · Age of Earth', 'USGS · Возраст Земли'),
+      ),
+    )
+  if (id === 'sirius')
+    more.push(
+      link(
+        'https://arxiv.org/abs/astro-ph/0507523',
+        tr('Liebert et al. · Age', 'Liebert и др. · Возраст'),
+      ),
+    )
+  if (id === 'alpha-centauri-a' || id === 'alpha-centauri-b')
+    more.push(
+      link(
+        'https://arxiv.org/abs/1806.07567',
+        tr('Joyce & Chaboyer · Age', 'Joyce и Chaboyer · Возраст'),
+      ),
+    )
+  if (o.type === 'planet' || o.type === 'moon')
+    more.push(
+      link(
+        'https://ssd.jpl.nasa.gov/' + (o.type === 'planet' ? 'planets/phys_par.html' : 'sats/phys_par/'),
+        tr('JPL · Physical parameters', 'JPL · Физические параметры'),
+      ),
+    )
   if (cutout) more.push(link(cutout, tr('DSS2 sky image', 'Снимок DSS2')))
   if (o.hip)
     more.push(
@@ -432,19 +532,43 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
           )}
         </small>
       )}
-      {o.type === 'moon' && (
+      {o.type === 'planet' && (
         <small>
           {tr(
-            'Approximate orbit. Satellite phases are illustrative.',
-            'Упрощённая орбита. Фазы спутников показаны условно.',
+            'The model follows a fixed ellipse. The position is approximate.',
+            'В модели планета движется по фиксированному эллипсу. Положение приближённое.',
           )}
         </small>
       )}
-      {(o.type === 'dwarf' || (o.type === 'moon' && id !== 'moon')) && (
+      {id === 'cmb' && (
         <small>
           {tr(
-            'Illustrative surface. Positions and sizes are approximate.',
-            'Поверхность показана условно. Положения и размеры приближённые.',
+            'The colours show tiny temperature differences across the sky.',
+            'Цвета на карте показывают малые различия температуры в разных направлениях.',
+          )}
+        </small>
+      )}
+      {id === 'moon' && (
+        <small>
+          {tr(
+            'This simplified orbit gives an approximate position.',
+            'Положение спутника рассчитано по упрощённой орбите.',
+          )}
+        </small>
+      )}
+      {o.type === 'moon' && id !== 'moon' && (
+        <small>
+          {tr(
+            'The model uses a circular orbit. The surface, orbit orientation and starting position are illustrative.',
+            'В модели орбита круговая. Поверхность, наклон орбиты и начальное положение спутника показаны условно.',
+          )}
+        </small>
+      )}
+      {o.type === 'dwarf' && (
+        <small>
+          {tr(
+            'The surface is an illustration. The size and position are approximate.',
+            'Поверхность показана условно. Размер и положение приблизительны.',
           )}
         </small>
       )}
@@ -487,7 +611,7 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
             <button key={k} data-object={k} onClick={() => visit(k)}>
               {db[k].names[l]}
               {db[k].planetData ? (
-                <small>{format(db[k].period!, l) + tr(' days', ' сут.')}</small>
+                <small>{decimalFormats[l].format(db[k].period!) + tr(' days', ' сут.')}</small>
               ) : (
                 <Icon name="arrow" />
               )}

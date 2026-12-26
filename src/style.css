@@ -1094,7 +1094,7 @@ body.open #end strong {
 .measure-top,
 .measure-bottom,
 .comparison-label,
-.age-row {
+.comparison-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1274,7 +1274,7 @@ body.open #end strong {
   overflow-wrap: anywhere;
 }
 .diameter-row span:last-child,
-.age-row span:last-child {
+.comparison-row span:last-child {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -1288,8 +1288,14 @@ body.open #end strong {
   height: 100%;
   border-radius: inherit;
 }
-.age-row {
+.comparison-row {
   color: #bbc0c9;
+}
+.comparison-row span:last-child {
+  flex-shrink: 0;
+}
+.comparison-row span:first-child {
+  overflow-wrap: anywhere;
 }
 .measure-explanation {
   margin: 11px 0 13px;
