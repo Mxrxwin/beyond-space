@@ -16,6 +16,7 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
     labels: new Map<string, Point>(),
     lines: 0,
     clears: 0,
+    rescalings: 0,
     widths: 0,
     ellipses: 0,
     max: 0,
@@ -33,6 +34,9 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
   const brush = new Proxy(
     {
       globalAlpha: 1,
+      scale() {
+        stats.rescalings++
+      },
       createLinearGradient: () => ({ addColorStop: noop }),
       createRadialGradient: () => ({ addColorStop: noop }),
       fillText: (s: string, x: number, y: number) => stats.labels.set(s, [x, y]),
@@ -59,11 +63,14 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
   )
   const node = () => ({
     style: { transform: '' },
+    width: 0,
+    height: 0,
     addEventListener: noop,
     getContext: (k: string) => (k === '2d' ? brush : gl),
   })
   const sky = node(),
-    dust = node()
+    dust = node(),
+    world = node()
   let resize: () => void = noop
   Object.assign(globalThis, {
     innerWidth: width,
@@ -76,7 +83,7 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
       },
     },
     document: {
-      querySelector: (id: string) => (id === '#sky' ? sky : id === '#stardust' ? dust : node()),
+      querySelector: (id: string) => (id === '#sky' ? sky : id === '#stardust' ? dust : world),
       createElement: node,
     },
   })
@@ -105,7 +112,7 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
       reduce,
     })
   }
-  return { view, draw, stats, sky, dust, resize }
+  return { view, draw, stats, sky, dust, world, resize }
 }
 
 test('Sagittarius A* stays clickable without drawing distant Solar System orbits', () => {
@@ -428,4 +435,33 @@ test('the still Oort field is reused until the hypothesis setting changes', () =
   assert.equal(stats.clears, 1)
   view.paint({ ...frame, hyp: false })
   assert.equal(stats.clears, 2)
+})
+
+test('resize bursts rebuild the three layers once, preserving CSS hit coordinates on high-DPI displays', () => {
+  const { view, stats, sky, dust, world, resize } = instrument(null, 390, 844)
+  const state = wideMap()
+  view.paint(state)
+  assert.deepEqual([world.width, world.height], [780, 1688])
+  const started = stats.rescalings
+  for (let i = 0; i < 20; i++) {
+    Object.assign(globalThis, { innerWidth: 3840 - i, innerHeight: 2160 })
+    resize()
+  }
+  Object.assign(globalThis, { innerWidth: 3840 })
+  resize()
+  assert.equal(stats.rescalings, started)
+  view.paint(state)
+  assert.equal(stats.rescalings, started + 3)
+  for (const [canvas, limit] of [
+    [world, 9e6],
+    [sky, 6e6],
+    [dust, 2e6],
+  ] as const) {
+    const pixels = canvas.width * canvas.height
+    assert.ok(pixels <= limit && pixels >= limit * 0.998)
+  }
+  const [x, y] = stats.labels.get('Sirius')!
+  assert.equal(view.hit(x + 1, y - 4), 'sirius')
+  view.paint(state)
+  assert.equal(stats.rescalings, started + 3)
 })

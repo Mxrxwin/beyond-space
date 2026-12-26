@@ -71,30 +71,41 @@ export function renderer(db: Catalog) {
     hover: string | undefined
   const solar = db.solar.children!.filter((id) => id === 'sun' || db[id].type === 'planet')
   let counts = new Map<string, number>()
-  const paintSky = () => {
+  // Resize all three layers together, once per painted frame. A drag or
+  // a mobile toolbar animation can fire several events before the next paint.
+  let resizePending = true
+  const resize = () => {
+    resizePending = true
+  }
+  function paintSky() {
+    resizePending = false
     still = undefined
     widths.clear()
-    w = innerWidth
-    h = innerHeight
-    dpr = Math.min(devicePixelRatio, 2)
-    for (const c of [sky, world]) {
-      c.width = w * dpr
-      c.height = h * dpr
-      c.getContext('2d')!.scale(dpr, dpr)
+    w = Math.max(1, innerWidth)
+    h = Math.max(1, innerHeight)
+    // Keep the label and hit-test coordinate system in CSS pixels. A separate
+    // budget per layer bounds the backing stores on high-density displays.
+    function fit(canvas: HTMLCanvasElement, pixels: number, limit: number) {
+      const ratio = Math.min(
+        devicePixelRatio || 1,
+        limit,
+        8192 / Math.max(w, h),
+        Math.sqrt(pixels / (w * h)),
+      )
+      canvas.width = Math.max(1, Math.floor(w * ratio))
+      canvas.height = Math.max(1, Math.floor(h * ratio))
+      canvas.getContext('2d')!.scale(canvas.width / w, canvas.height / h)
+      return ratio
     }
+    dpr = fit(world, 9e6, 2)
+    fit(sky, 6e6, 2)
+    fit(dust, 2e6, 1.5)
     background(sky.getContext('2d')!, w, h)
-    // Limit the additional backing store to about two million pixels.
-    const ratio = Math.min(dpr, 1.5, Math.sqrt(2e6 / Math.max(1, w * h)))
-    dust.width = Math.round(w * ratio)
-    dust.height = Math.round(h * ratio)
-    const context = dust.getContext('2d')!
-    context.scale(ratio, ratio)
-    stardust(context, w, h)
+    stardust(dust.getContext('2d')!, w, h)
   }
-  paintSky()
-  window.addEventListener('resize', paintSky)
+  window.addEventListener('resize', resize)
   function hit(x: number, y: number) {
-    if (x < 0 || y < 0 || x >= w || y >= h) return
+    if (resizePending || x < 0 || y < 0 || x >= w || y >= h) return
     let closest = Infinity,
       id,
       extended,
@@ -283,6 +294,7 @@ export function renderer(db: Catalog) {
     measure,
     reduce,
   }: PaintState) {
+    if (resizePending) paintSky()
     const scale = h / span,
       cx = (w - shift) / 2,
       cy = h * 0.477 + verticalOffset
@@ -627,7 +639,7 @@ export function renderer(db: Catalog) {
     hit,
     paint,
     dispose() {
-      window.removeEventListener('resize', paintSky)
+      window.removeEventListener('resize', resize)
     },
     useSurvey(layer: Survey) {
       still = undefined

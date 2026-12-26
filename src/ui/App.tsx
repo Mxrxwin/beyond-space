@@ -9,6 +9,7 @@ import { Ruler } from './Ruler.js'
 import type { Journey, Snapshot } from '../atlas/journey.js'
 import { Details, length } from './Details.js'
 import { Icon, type SymbolName } from './Icon.js'
+import { startProfile } from './profile.js'
 import { About } from './About.js'
 
 type Props = { state: Snapshot; journey: Journey }
@@ -373,6 +374,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   const { signal } = events
   let fade: number | undefined,
     frame = 0
+  const profile = startProfile()
   const gestures = mapGestures(journey)
   world.addEventListener('pointerdown', gestures.down, { signal })
   world.addEventListener('pointermove', gestures.move, { signal })
@@ -435,6 +437,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   // flights. Some browsers still issue occasional background frame callbacks.
   function visibility() {
     cancelAnimationFrame(frame)
+    profile?.reset()
     journey.suspendOrbits(document.hidden)
     if (!document.hidden) frame = requestAnimationFrame(draw)
   }
@@ -448,8 +451,10 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     language = -1
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
+    const started = profile ? performance.now() : 0
     const rulerHeight = innerWidth <= 680 ? document.getElementById('measure')?.offsetHeight : undefined
     const result = journey.draw(now, drawer.offsetWidth, innerHeight, innerWidth, rulerHeight)
+    profile?.sample(now, started, result?.lang)
     if (!result) return
     if (!ready) {
       ready = true
@@ -480,6 +485,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     events.abort()
     cancelAnimationFrame(frame)
     clearTimeout(fade)
+    profile?.dispose()
     journey.dispose()
   }
 }

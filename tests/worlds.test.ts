@@ -145,7 +145,12 @@ test('software rendering updates sunlight without replacing a moving planet’s 
       width = 1
       height = 1
     },
-    document: { createElement: () => ({ getContext: (type: string) => (type === '2d' ? ctx : null) }) },
+    document: {
+      createElement: () => ({
+        addEventListener() {},
+        getContext: (type: string) => (type === '2d' ? ctx : null),
+      }),
+    },
   })
   const draw = createSphere()
   const first = draw('mars', 48, 0, [0, 0, 1])!
@@ -171,5 +176,74 @@ test('software rendering updates sunlight without replacing a moving planet’s 
     const expected = Math.min(255, Math.round(160 * diffuse + haze * 0.46 * 300))
     assert.ok(Math.abs(frames[3][4 * (48 * 96 + i)] - expected) <= 1)
   }
+  images.clear()
+})
+
+test('globe creates WebGL lazily, switches to software on loss and restores the same view', () => {
+  const canvas = new EventTarget()
+  let programs = 0,
+    draws = 0,
+    uploads = 0,
+    software = 0
+  const gl = new Proxy(
+    {
+      createProgram() {
+        programs++
+        return {}
+      },
+      createShader: () => ({}),
+      createTexture: () => ({}),
+      getShaderParameter: () => true,
+      getProgramParameter: () => true,
+      getParameter: () => 4096,
+      texImage2D() {
+        uploads++
+      },
+      drawArrays() {
+        draws++
+      },
+    },
+    { get: (o, key) => Reflect.get(o, key) ?? (() => {}) },
+  )
+  const ctx = {
+    drawImage() {},
+    getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData() {
+      software++
+    },
+  }
+  let first = true
+  Object.assign(globalThis, {
+    window: {},
+    Image: class {
+      complete = true
+      naturalWidth = 1
+      width = 1
+      height = 1
+    },
+    document: {
+      createElement: () => {
+        const node = first ? canvas : new EventTarget()
+        first = false
+        return Object.assign(node, { getContext: (k: string) => (k === '2d' ? ctx : gl) })
+      },
+    },
+  })
+  images.clear()
+  const sphere = createSphere()
+  const draw = () => sphere('earth', 48, 0, [0, 0, 1])
+  assert.equal(programs, 0)
+  draw()
+  draw()
+  assert.deepEqual([programs, draws, uploads], [1, 1, 3])
+  const loss = new Event('webglcontextlost', { cancelable: true })
+  canvas.dispatchEvent(loss)
+  assert.ok(loss.defaultPrevented)
+  assert.ok(draw())
+  assert.deepEqual([software, draws], [1, 1])
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  assert.ok(draw())
+  assert.deepEqual([programs, draws, uploads], [2, 2, 6])
   images.clear()
 })

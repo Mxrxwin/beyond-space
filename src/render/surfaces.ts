@@ -11,27 +11,36 @@ export function surfacePixels(id: string, color: string) {
   }
   const w = mapWidth,
     h = mapHeight
+  // Every row samples the same longitudes. The latitude uses the same
+  // spacing, so both axes can share one set of indices and smooth weights.
+  const left = new Uint16Array(w),
+    right = new Uint16Array(w),
+    weight = new Float64Array(w)
   function noise(start: number, end: number) {
     const result = new Float32Array(w * h)
     for (let cells = start; cells <= end; cells *= 2) {
       const grid = new Float32Array(cells * (cells / 2 + 1))
       for (let k = 0; k < grid.length; k++) grid[k] = random() - 0.5
       const amplitude = Math.pow(start / cells, 0.48)
+      for (let x = 0; x < w; x++) {
+        const u = (cells * x) / w,
+          fraction = u - Math.floor(u)
+        left[x] = Math.floor(u)
+        right[x] = (left[x] + 1) % cells
+        weight[x] = fraction * fraction * (3 - 2 * fraction)
+      }
       for (let y = 0; y < h; y++) {
-        const v = (cells * y) / w,
-          row = Math.floor(v) * cells
-        let fy = v % 1
-        fy *= fy * (3 - 2 * fy)
+        const fy = weight[y],
+          row = left[y] * cells,
+          base = y * w
         for (let x = 0; x < w; x++) {
-          const u = (cells * x) / w,
-            left = row + Math.floor(u),
-            right = row + ((Math.floor(u) + 1) % cells)
-          let fx = u % 1
-          fx *= fx * (3 - 2 * fx)
-          result[y * w + x] +=
+          const i = row + left[x],
+            j = row + right[x],
+            fx = weight[x]
+          result[base + x] +=
             amplitude *
-            ((grid[left] * (1 - fx) + grid[right] * fx) * (1 - fy) +
-              (grid[left + cells] * (1 - fx) + grid[right + cells] * fx) * fy)
+            ((grid[i] * (1 - fx) + grid[j] * fx) * (1 - fy) +
+              (grid[i + cells] * (1 - fx) + grid[j + cells] * fx) * fy)
         }
       }
     }
@@ -43,6 +52,9 @@ export function surfacePixels(id: string, color: string) {
   const rocky = /^(trappist-1|barnard|proxima)-[b-h]$/.test(id)
   const layered = ['trappist-1-c', 'trappist-1-g', 'barnard-b'].includes(id)
   const pixels = new Uint8ClampedArray(4 * w * h)
+  const wave = layered
+    ? Float64Array.from({ length: w }, (_, i) => Math.sin(4 * ((i * Math.PI * 2) / w)))
+    : null
   for (let j = 0; j < w * h; j++) {
     const x = ((j % w) * Math.PI * 2) / w,
       lat = (Math.floor(j / w) / h - 0.5) * Math.PI
@@ -52,8 +64,8 @@ export function surfacePixels(id: string, color: string) {
     let value = 0.85 + 0.45 * t,
       red = 0,
       blue = 0
-    if (layered) {
-      const relief = n + 0.14 * grain + 0.21 * Math.sin(lat * 5 + 0.85 * Math.sin(4 * x))
+    if (wave) {
+      const relief = n + 0.14 * grain + 0.21 * Math.sin(lat * 5 + 0.85 * wave[j % w])
       const strata = Math.sin(relief * 35)
       value = 0.84 + 0.37 * relief + 0.06 * strata + 0.16 * grain
       red = 12 * Math.tanh(relief * 6)

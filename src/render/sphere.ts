@@ -135,7 +135,27 @@ export function loadImage(id: string) {
 }
 export function createSphere(): DrawSphere {
   const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, preserveDrawingBuffer: true })
+  let draw: DrawSphere | undefined
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
+    draw = software()
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    // Programs, uniforms, frame keys and texture handles belong to the old context.
+    draw = undefined
+  })
+  return (...args) => {
+    draw ??= globePipeline(canvas)
+    return draw(...args)
+  }
+}
+function globePipeline(canvas: HTMLCanvasElement): DrawSphere {
+  const gl = canvas.getContext('webgl', {
+    alpha: true,
+    antialias: false,
+    depth: false,
+    preserveDrawingBuffer: true,
+  })
   const cache = new Map<MapSource, WebGLTexture>()
   if (!gl) return software()
   const program = gl.createProgram()
@@ -150,6 +170,7 @@ export function createSphere(): DrawSphere {
     gl.compileShader(s)
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return software()
     gl.attachShader(program, s)
+    gl.deleteShader(s)
   }
   gl.linkProgram(program)
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return software()
@@ -172,12 +193,9 @@ export function createSphere(): DrawSphere {
   let last: string | undefined
   const fallback = software()
   const canRenderRings = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= profileWidth
-  let lost = false
-  canvas.addEventListener('webglcontextlost', () => {
-    lost = true
-  })
+  let viewportWidth = 0
   return (id, size, rotation, light, color) => {
-    if (lost || (id === 'saturn' && !canRenderRings)) return fallback(id, size, rotation, light, color)
+    if (id === 'saturn' && !canRenderRings) return fallback(id, size, rotation, light, color)
     const earth = id === 'earth',
       saturn = id === 'saturn'
     const extent = saturn ? ringExtent : air[id] ? 1.09 : 1
@@ -187,8 +205,9 @@ export function createSphere(): DrawSphere {
     const maps = [source(id, color)]
     if (earth) maps.push(loadImage('night'), loadImage('clouds'))
     if (maps.some((im) => !im)) return
-    if (canvas.width !== width) {
-      canvas.width = canvas.height = width
+    if (viewportWidth !== width) {
+      viewportWidth = width
+      if (canvas.width !== width) canvas.width = canvas.height = width
       gl.viewport(0, 0, width, width)
     }
     maps.forEach((image, i) => {
@@ -314,26 +333,38 @@ function software(): DrawSphere {
           coords[k + 4] = rim * rim * rim * Math.max(0.05, Math.min(1, f + 0.42)) + 0.04 * Math.max(0, f)
         }
     }
+    const width = im.width
+    const cloudDrift = rotation * 0.09
+    const sun = id === 'sun'
     for (let k = 0, j = 0; k < coords.length; k += 5, j += 4) {
       if (!coords[k]) continue
       const turns = coords[k] + rotation,
         u = turns - Math.floor(turns),
-        idx = 4 * (coords[k + 1] + Math.floor(u * im.width))
-      const cloudU = u + 0.017 + rotation * 0.09
-      const cloudiness = earth
-        ? Math.min(
-            1,
-            cloud![4 * (coords[k + 1] + Math.floor((cloudU - Math.floor(cloudU)) * im.width))] / 206,
-          )
-        : 0
-      for (let l = 0; l < 3; l++) {
-        let v = day[idx + l]
-        if (earth)
-          v =
-            (v * (0.9 + 0.25 * l) * (1 - cloudiness) + 255 * cloudiness) * coords[k + 2] +
-            night![idx + l] * (1.55 - 0.38 * l) * coords[k + 3] * (1 - cloudiness * 0.7)
-        else if (id !== 'sun') v *= coords[k + 2]
-        a[j + l] = v + coords[k + 4] * haze[l] * 300
+        row = coords[k + 1],
+        idx = 4 * (row + Math.floor(u * width)),
+        lit = coords[k + 2],
+        rim = coords[k + 4]
+      if (earth) {
+        const cloudU = u + 0.017 + cloudDrift
+        const cloudiness = Math.min(
+          1,
+          cloud![4 * (row + Math.floor((cloudU - Math.floor(cloudU)) * width))] / 206,
+        )
+        const clear = 1 - cloudiness,
+          white = 255 * cloudiness
+        const lights = coords[k + 3] * (1 - cloudiness * 0.7)
+        a[j] = (day[idx] * 0.9 * clear + white) * lit + night![idx] * 1.55 * lights + rim * haze[0] * 300
+        a[j + 1] =
+          (day[idx + 1] * 1.15 * clear + white) * lit +
+          night![idx + 1] * 1.17 * lights +
+          rim * haze[1] * 300
+        a[j + 2] =
+          (day[idx + 2] * 1.4 * clear + white) * lit +
+          night![idx + 2] * 0.79 * lights +
+          rim * haze[2] * 300
+      } else {
+        const factor = sun ? 1 : lit
+        for (let l = 0; l < 3; l++) a[j + l] = day[idx + l] * factor + rim * haze[l] * 300
       }
       a[j + 3] = 255
     }

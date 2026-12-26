@@ -1,6 +1,6 @@
 {
   "name": "beyond-space",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,6 +9,7 @@
     "build": "npm run check && vite build && node --experimental-strip-types scripts/portable.ts",
     "check": "tsc --noEmit",
     "test": "tsc --noEmit false --outDir .test-build && node --test .test-build/tests/*.test.js",
+    "bench": "tsc --noEmit false --outDir .test-build && node .test-build/scripts/bench.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

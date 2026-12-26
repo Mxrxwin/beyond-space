@@ -13,6 +13,28 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Performance and recovery in 0.17
+
+The default view starts requesting Earth's day, night and cloud maps before the catalogue is built. Direct links to other destinations skip that preload. WebGL globe setup waits until a textured body is needed. If the context is lost, globe drawing switches to software and rebuilds its GPU resources on the next draw after restoration.
+
+Resize events are combined before painting. The map, sky and foreground canvases have separate limits of 9, 6 and 2 million pixels respectively, with an 8,192 pixel limit per side. Large high-density screens can render below native resolution. Projection, labels, pointer input and the ruler use CSS coordinates.
+
+### Measuring a build
+
+Run `npm run bench` for local CPU timings. The command warms each operation four times and prints median and p95 milliseconds for catalogue construction, HIP indexing, orbital updates, the lens table and five procedural maps. Compare runs with the same Node version on the same machine. Timings vary with load.
+
+For browser measurements append `?profile=1` before the object hash, for example `Beyond-Space.html?profile=1#milky`. The local overlay updates once per second, discards partial windows when visibility changes and sends no measurements anywhere. Remove the query and reload to hide it.
+
+| Reading | Meaning                                                                                                                                      |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| rAF p95 | 95th percentile of intervals between animation callbacks in the foreground                                                                   |
+| JS p95  | 95th percentile of elapsed time inside the atlas update and drawing code on processed steps, excluding later React work and GPU presentation |
+| Steps/s | Atlas updates per second. The loop skips callbacks at rest and can reuse the previous map                                                    |
+| Canvas  | Estimated RGBA storage for the three viewport canvases in MiB. Excludes textures, offscreen buffers, the JS heap and compositor copies       |
+| Start   | Elapsed time since navigation began at the end of the first atlas step. Image decoding may still be in progress                              |
+
+For device checks, compare the portable and hosted builds with the same viewport. Record browser, device, viewport and pixel ratio. Try a cold start, continuous zoom through the Oort Cloud and Milky Way, a return from the CMB, an Earth–Moon measurement, HIP search, rotation and a background/resume cycle. Check that the map stays clickable after resizing. Repeat with reduced motion. CPU timings and simulated canvas tests cannot establish browser frame rates.
+
 ## Scientific data in 0.16
 
 Use the ruler to compare Earth and Mars. It shows both mean surface temperatures and their difference. Compare Earth with Jupiter to see the atmospheric pressure used for giant planets. Temperature comparisons appear only when the catalogue has a value for each world.

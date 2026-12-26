@@ -1807,3 +1807,18 @@ kbd {
     display: none;
   }
 }
+
+#profile {
+  position: fixed;
+  z-index: 30;
+  left: var(--edge);
+  top: calc(var(--header-y) + 60px);
+  pointer-events: none;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ice);
+  background: #07090ee8;
+  font: 11px/1.5 var(--mono);
+  white-space: pre;
+}
