@@ -9,7 +9,7 @@ import { createJourney } from '../src/atlas/journey.js'
 import type { PaintState } from '../src/atlas/types.js'
 import { App } from '../src/ui/App.js'
 
-function setup(reduce = false) {
+function setup(reduce = false, hit: (x: number, y: number) => string | undefined = () => undefined) {
   Object.assign(globalThis, {
     location: { pathname: '/', search: '', hash: '' },
     history: { replaceState() {} },
@@ -18,7 +18,7 @@ function setup(reduce = false) {
   })
   const frames: PaintState[] = []
   const journey = createJourney(catalog(), {
-    hit: () => undefined,
+    hit,
     paint: (frame) => frames.push(frame),
     useSurvey() {},
     dispose() {},
@@ -261,6 +261,7 @@ test('ruler updates live, covers both languages and skips light time at unmodell
   journey.tool(true)
   journey.visit('sun')
   journey.visit('solar')
+  assert.equal(journey.snapshot().framed, false)
   assert.match(markup(), /Общий центр/)
   assert.doesNotMatch(markup(), /Свет в пути/)
   journey.visit('earth')
@@ -318,5 +319,42 @@ test('both presets fit beside the desktop ruler or above the phone sheet', () =>
       }
     }
   }
+  journey.dispose()
+})
+
+test('the second distinct map click fits the pair once and respects Return until a new pair is complete', () => {
+  const targets = ['solar', 'sirius', 'earth', 'moon']
+  const { journey, tick, frames, markup } = setup(true, (x) => targets[x])
+  journey.tool(true)
+  tick()
+  const previous = frames.at(-1)!
+  const pick = (index: number) => {
+    journey.click(index, 0)
+    tick()
+    return journey.snapshot()
+  }
+  assert.equal(pick(0).framed, false)
+  assert.deepEqual(pick(0).measure, ['solar'])
+  assert.equal(frames.at(-1)!.span, previous.span)
+  const pair = pick(1)
+  assert.equal(pair.framed, true)
+  assert.deepEqual(pair.measure, ['solar', 'sirius'])
+  assert.deepEqual(
+    frames.at(-1)!.origin,
+    pair.db.sirius.pos.map((v) => v / 2),
+  )
+  assert.match(markup(), /id="measure-fit" aria-pressed="true"/)
+  journey.framePair(false)
+  for (let i = 0; i < 10; i++) tick()
+  assert.equal(journey.snapshot().framed, false)
+  assert.deepEqual(journey.snapshot().measure, pair.measure)
+  assert.equal(frames.at(-1)!.span, previous.span)
+  assert.equal(pick(2).framed, false)
+  assert.equal(pick(3).framed, true)
+  assert.deepEqual(journey.snapshot().measure, ['earth', 'moon'])
+  assert.equal(journey.snapshot().orbitRunning, true)
+  journey.tool(false)
+  tick()
+  assert.equal(frames.at(-1)!.span, previous.span)
   journey.dispose()
 })

@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 10</div>
+      <div className="eyebrow">Beyond Space · 10.1</div>
       <h1>BEYOND°</h1>
       <p>
         {tr(
@@ -19,8 +19,8 @@ export function About({ lang }: { lang: Language }) {
       </p>
       <h3>
         {tr(
-          'Distances use 3D positions. The screen is an orthographic projection. The ruler shows both 3D and projected distances. Light time assumes fixed positions and ignores cosmic expansion. Small dots are markers. The clock in the toolbar starts at six model hours per second. Click to pause or resume orbits. Right-click, hold the clock or tap the arrow to open the speed wheel. Exoplanet phases and surfaces are illustrative. Moon orbits are approximate.',
-          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. Линейка показывает расстояние в пространстве и его проекцию. Время пути света оценено при неподвижных объектах без учёта расширения Вселенной. Точки обозначают мелкие объекты. Часы в верхней панели запускаются со скоростью 6 модельных часов в секунду. Левый клик останавливает движение и скрывает следы. Повторный клик продолжает движение. Чтобы выбрать скорость, нажми на стрелку, удерживай часы или кликни по ним правой кнопкой. Орбиты спутников приближённые. Фазы и поверхности экзопланет показаны условно.',
+          'Distances use 3D positions. The screen is an orthographic projection. The ruler frames both objects automatically and shows their 3D and projected distances. Light time assumes fixed positions and ignores cosmic expansion. Small dots are markers. The clock in the toolbar starts at six model hours per second. Click to pause or resume orbits. Right-click, hold the clock or tap the arrow to open the speed wheel. Exoplanet phases and surfaces are illustrative. Moon orbits are approximate.',
+          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. После выбора второго объекта линейка берёт оба объекта в кадр и показывает расстояние в пространстве и его проекцию. Время пути света оценено при неподвижных объектах без учёта расширения Вселенной. Точки обозначают мелкие объекты. Часы в верхней панели запускаются со скоростью 6 модельных часов в секунду. Левый клик останавливает движение и скрывает следы. Повторный клик продолжает движение. Чтобы выбрать скорость, нажми на стрелку, удерживай часы или кликни по ним правой кнопкой. Орбиты спутников приближённые. Фазы и поверхности экзопланет показаны условно.',
         )}
       </h3>
       <p>

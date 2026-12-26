@@ -20,7 +20,7 @@ Select the ruler in the top toolbar. Choose two objects on the map, or start wit
 - **3D distance** measures the separation of the centers in space. **On map · 2D** uses the same orthographic projection as the map. Depth can make a distant star look closer on the screen. For example, Sirius projects to about 3.54 light years from the Sun while its 3D distance is about 8.6 light years.
 - **Light time** uses the spatial separation at the current instant, treating both endpoints as fixed. The estimate is omitted on cosmological scales.
 - **Diameters** compares stars, planets, dwarf planets and moons with known sizes. The larger diameter is divided by the smaller one. System markers and schematic close-ups do not provide physical diameters. Selected stars also show age estimates.
-- **Fit both** follows the midpoint of the pair. **Return** restores the prior view. **New pair** clears the selection. Escape closes the ruler.
+- **Fit both** turns on automatically when you select a second object or use a preset. The camera tracks the midpoint unless both centers coincide. **Return** restores the prior view and keeps the measurement. Select **Fit both** to resume tracking. **New pair** clears the selection. Escape closes the ruler.
 
 The lower-left title slides into view as you cross scales. Scrolling back reverses the animation. The reduced-motion preference disables these transitions.
 

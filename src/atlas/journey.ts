@@ -1,7 +1,7 @@
 import { createOrbitClock, orbitalRates, defaultRateIndex } from './clock.js'
 import { createSurvey, type Survey } from './survey.js'
 import { camera, stops, focusSpan, pairScene, clamp, flightDuration, flightScene } from './camera.js'
-import { LY, AU } from './orbits.js'
+import { LY, AU, distance } from './orbits.js'
 import type { Catalog, Language, Scene, Point, Measurement } from './types.js'
 import type { renderer } from '../render/render.js'
 
@@ -146,10 +146,15 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     invalidateUI()
   }
   function measurePair(first: string, second: string) {
-    if (!measure.active || first === second || !resolveObject(first) || !resolveObject(second)) return
+    if (!measure.active || first === second) return
     if (!hyp && (first === 'oort' || second === 'oort')) return
+    const a = resolveObject(first)
+    const b = resolveObject(second)
+    if (!a || !b) return
     measure.splice(0, measure.length, first, second)
-    framePair(true)
+    // A group and its central body may share a position. Keep the view in
+    // that case, just as the ruler omits its framing control.
+    framePair(distance(a.pos, b.pos) > 0)
     invalidateUI()
   }
   function tool(on: boolean) {
@@ -164,14 +169,12 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     invalidateUI()
   }
   function visit(id: string, infoOnly = false) {
+    if (measure.active && measure.length === 1) return measurePair(measure[0], id)
     const o = resolveObject(id)
     if (!o || (!hyp && id === 'oort')) return
     if (measure.active) {
-      if (measure.length === 2) {
-        framePair(false)
-        measure.length = 0
-      }
-      if (!measure.includes(id)) measure.push(id)
+      framePair(false)
+      measure.splice(0, measure.length, id)
       invalidateUI()
       return
     }
