@@ -13,6 +13,14 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Flight and depth in 0.14
+
+The camera passes through the same eleven scale stops with continuous zoom speed. Pinch zoom uses the inverse of that curve. Long flights spend more time crossing the gap at a wide field of view, then decelerate into the close-up. A new selection starts from the displayed scene, including when you interrupt a flight.
+
+Two decorative star layers move independently behind the catalogue. They have no hit targets and do not affect distances, orbits or ruler endpoints. Point markers blend into detailed surfaces between 10 and 16 screen pixels. Reduced motion keeps the background fixed and skips flights.
+
+To see the changes, search for Sagittarius A* from Earth, then select Back. Search for CMB to see the transition from the cosmic web into the microwave background.
+
 ## Rendering in 0.13
 
 The atlas retains the canvas and its click targets together for still maps at spans of seven light years or more. The orbital clock keeps running. A change in zoom, language, hover, ruler, loaded catalogue, viewport or camera position triggers a redraw. Camera drift is measured from the last painted centre with a tolerance of 1/32 of a physical pixel. Animated close-ups and live measurements keep rendering.
@@ -81,7 +89,7 @@ The renderer builds procedural maps on demand and retains four in its map cache.
 
 Open `#milky` and click the marker at the centre to visit Sagittarius A*. The renderer skips orbits whose projected bounds fall outside the viewport. Without WebGL, black holes and quasars reuse two disk textures while a moving highlight follows the flow.
 
-Flights vary from 0.5 to 2.2 seconds with distance and scale. Selecting another destination mid-flight starts from the current view. The decorative sky shifts slightly behind the catalogue. Reduced motion disables flights and background movement.
+Flights vary from 0.5 to 2.45 seconds with distance and scale. Selecting another destination mid-flight starts from the current view. The decorative sky shifts slightly behind the catalogue. Reduced motion disables flights and background movement.
 
 To check a build in a browser, try both the local server and the standalone HTML. Visit `#sgr` directly and from the Milky Way, zoom, close the drawer and return with Backspace or Delete. Repeat the visit and press Home during the flight. Check `#m87star`, `#ton` and the Galilean moons as well. Node tests simulate canvas and WebGL calls and cannot measure browser frame times.
 

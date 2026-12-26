@@ -14,21 +14,42 @@ export const stops: [number, number, string][] = [
   [0.9, 1.9e9 * LY, 'web'],
   [1, 123e9 * LY, 'cmb'],
 ]
-// Invert the same exponential interpolation used by camera().
+// Hermite interpolation of log(span) matches the zoom velocity on both
+// sides of a stop. Harmonic slopes keep the curve monotone even where the
+// Oort cloud follows the much slower planetary section.
+const slopes = stops.slice(1).map(([t, b], i) => Math.log(b / stops[i][1]) / (t - stops[i][0]))
+const tangent = stops.map((_, i) => {
+  if (i === 0) return slopes[0]
+  if (i === slopes.length) return slopes[i - 1]
+  return 2 / (1 / slopes[i - 1] + 1 / slopes[i])
+})
+function logGrowth(i: number, u: number) {
+  const dt = stops[i + 1][0] - stops[i][0]
+  return dt * u * (slopes[i] * u * (3 - 2 * u) + (1 - u) * ((1 - u) * tangent[i] - u * tangent[i + 1]))
+}
+
+// The same monotone inverse drives two-finger zoom across scale changes.
 export function progressAtSpan(span: number) {
   const i = stops.findIndex(([, size]) => size >= span)
   if (i < 0) return 1
-  if (i === 0) return 0
-  const [t, a] = stops[i - 1],
-    [end, b] = stops[i]
-  return t + ((end - t) * Math.log(span / a)) / Math.log(b / a)
+  if (i === 0 || span === stops[i][1]) return stops[i][0]
+  const [t, a] = stops[i - 1]
+  const goal = Math.log(span / a)
+  let lo = 0,
+    hi = 1
+  for (let k = 0; k < 38; k++) {
+    const u = (lo + hi) / 2
+    if (logGrowth(i - 1, u) < goal) lo = u
+    else hi = u
+  }
+  return t + ((stops[i][0] - t) * (lo + hi)) / 2
 }
 export function camera(p: number, hyp = true) {
   const n = stops.findLastIndex(([t]) => p >= t)
-  const [t, a, initial] = stops[n],
-    [end, b] = stops[n + 1] || [2, a]
+  const [t, a, initial] = stops[n]
   let id = initial
-  const span = a * (b / a) ** ((p - t) / (end - t))
+  const span =
+    p === t || n === stops.length - 1 ? a : a * Math.exp(logGrowth(n, (p - t) / (stops[n + 1][0] - t)))
   if (p > 0.15 && p < 0.26) id = 'inner'
   if (p >= 0.26 && p < 0.363) id = 'solar'
   if (p >= 0.363 && p < 0.47) id = hyp && p > 0.385 ? 'oort' : 'kuiper'
@@ -58,6 +79,7 @@ export function pairScene(
 }
 
 export function focusSpan(o: Body, db: Catalog) {
+  if (o.id === 'cmb') return stops[stops.length - 1][1]
   // Keep the framing constant as Eris moves towards or away from the Sun.
   if (o.id === 'dwarfs') return o.d * 1.55
   if (o.id === 'alpha')
@@ -83,6 +105,11 @@ export function project(point: Vec3, origin: Vec3, scale: number, x: number, y: 
 }
 export const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n))
 
+export function fadeIn(start: number, end: number, value: number) {
+  const t = clamp((value - start) / (end - start))
+  return t * t * (3 - 2 * t)
+}
+
 function flightPeak(from: Scene, to: Scene, separation: number) {
   // Leave more room for sideways motion when many decades of zoom
   // compress the crossing into a few frames.
@@ -95,23 +122,57 @@ function flightPeak(from: Scene, to: Scene, separation: number) {
 // Measure zoom in log space. A short hop between moons should take less
 // time than crossing the Galaxy, even when the two targets are equally large.
 export function flightDuration(from: Scene, to: Scene) {
-  const peak = flightPeak(from, to, distance(from.origin, to.origin))
+  const separation = distance(from.origin, to.origin)
+  const peak = flightPeak(from, to, separation)
   const zoom = Math.log(peak / from.span) + Math.log(peak / to.span)
-  return Math.min(2.2, 0.5 + 0.19 * Math.sqrt(zoom))
+  const crossing = clamp((2 * separation) / peak)
+  return Math.min(2.45, 0.5 + 0.19 * Math.sqrt(zoom) + 0.3 * crossing * clamp(zoom / 20))
+}
+
+// Integrate a smooth acceleration ramp, then cruise at a steady speed.
+// At departure and arrival both velocity and acceleration are zero.
+function flightEase(p: number) {
+  const ramp = 0.22
+  const x = Math.min(p, 1 - p)
+  const u = x / ramp
+  const eased = (x < ramp ? ramp * u * u * u * (1 - u / 2) : x - ramp / 2) / (1 - ramp)
+  return p < 0.5 ? eased : 1 - eased
+}
+
+// The geometric path crosses the gap in a narrow window around z=0.
+// Give that window a larger share of the duration on long trips. The
+// monotone time map is symmetric, so Back retraces the same path.
+function flightPhase(t: number, a: number, b: number) {
+  const length = a + b
+  if (length <= 4) return t
+  const weight = 0.2 * (length - 4)
+  const start = Math.tanh(a)
+  const budget = length + weight * (start + Math.tanh(b))
+  let lo = 0,
+    hi = 1
+  for (let i = 0; i < 44; i++) {
+    const u = (lo + hi) / 2
+    const cost = u * length + weight * (start + Math.tanh(u * length - a))
+    if (cost === t * budget) return u
+    if (cost < t * budget) lo = u
+    else hi = u
+  }
+  return (lo + hi) / 2
 }
 
 export function flightScene(from: Scene, to: Scene, progress: number): Scene {
   if (progress <= 0) return from
   if (progress >= 1) return to
-  const t = progress * progress * (3 - 2 * progress)
+  const elapsed = flightEase(progress)
   const separation = distance(from.origin, to.origin)
-  if (!separation) return { origin: to.origin, span: from.span * (to.span / from.span) ** t }
+  if (!separation) return { origin: to.origin, span: from.span * (to.span / from.span) ** elapsed }
 
   // A smooth crest replaces the two zoom ramps. Pan fastest at the widest
   // view, easing out before close-up coordinates need full precision.
   const peak = flightPeak(from, to, separation)
   const a = Math.acosh(peak / from.span)
   const b = Math.acosh(peak / to.span)
+  const t = flightPhase(elapsed, a, b)
   const z = (a + b) * t - a
   const span = peak / Math.cosh(z)
   // Normalised tanh, evaluated from the nearer endpoint to avoid cancellation.

@@ -2,7 +2,7 @@ import type { Scene } from '../src/atlas/types.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from '../src/atlas/catalog.js'
-import { flightDuration, flightScene, focusSpan } from '../src/atlas/camera.js'
+import { camera, stops, flightDuration, flightScene, focusSpan } from '../src/atlas/camera.js'
 import { distance } from '../src/atlas/orbits.js'
 
 const db = catalog(new Date('2026-12-19T00:00:00Z'))
@@ -71,4 +71,32 @@ test('a new destination starts on the displayed frame and the widest point has n
   assert.equal(flightScene(interrupted, target('moon'), 0), interrupted)
   const close: Scene = { origin: [1, 0, 0], span: 100 }
   assert.deepEqual(flightScene(a, close, 0.5), { origin: [0.5, 0, 0], span: 100 })
+})
+
+test('zoom speed is continuous across all original scale stops', () => {
+  const delta = 1e-6
+  for (const [p, span] of stops) {
+    assert.equal(camera(p).span, span)
+    if (p === 0 || p === 1) continue
+    const before = Math.log(span / camera(p - delta).span)
+    const after = Math.log(camera(p + delta).span / span)
+    assert.ok(before > 0 && after > 0)
+    assert.ok(Math.abs(before / after - 1) < 0.0001, String(p))
+  }
+})
+
+test('long flights leave time to see both endpoints pan across the wide view', () => {
+  for (const id of ['sirius', 'sgr', 'ton']) {
+    const from = target('earth'),
+      to = target(id)
+    const duration = flightDuration(from, to)
+    let samples = 0
+    for (let t = 0; t < duration; t += 1 / 60) {
+      const scene = flightScene(from, to, t / duration)
+      const x = distance(scene.origin, from.origin) / distance(from.origin, to.origin)
+      if (x > 0.1 && x < 0.9) samples++
+    }
+    assert.ok(samples >= 15, id)
+    assert.ok(duration <= 2.45, id)
+  }
 })

@@ -706,6 +706,10 @@ header {
     display: none;
   }
 }
+#sky,
+#stardust {
+  pointer-events: none;
+}
 #world {
   touch-action: none;
 }

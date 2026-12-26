@@ -2,11 +2,11 @@ import { drawRuler } from './ruler.js'
 import { solarDetail } from './systems.js'
 import type { Body, Catalog, Vec3, Point, PaintState, Language } from '../atlas/types.js'
 import type { Survey } from '../atlas/survey.js'
-import { background, field, glow, singularity, deepField } from './art.js'
+import { background, stardust, field, glow, singularity, deepField } from './art.js'
 import { createEffects } from './effects.js'
 import { lensExtent } from './optics.js'
 import { AU, LY } from '../atlas/orbits.js'
-import { clamp, project, layer } from '../atlas/camera.js'
+import { clamp, project, layer, fadeIn } from '../atlas/camera.js'
 import { createRings, ringExtent, opacity, saturnRadius } from './rings.js'
 import { createSphere, lighting, loadImage } from './sphere.js'
 
@@ -38,6 +38,7 @@ function orbitShape(path: Vec3[]) {
 
 export function renderer(db: Catalog) {
   const sky = document.querySelector<HTMLCanvasElement>('#sky')!,
+    dust = document.querySelector<HTMLCanvasElement>('#stardust')!,
     world = document.querySelector<HTMLCanvasElement>('#world')!
   const g = world.getContext('2d')!,
     sphere = createSphere(),
@@ -82,6 +83,13 @@ export function renderer(db: Catalog) {
       c.getContext('2d')!.scale(dpr, dpr)
     }
     background(sky.getContext('2d')!, w, h)
+    // Limit the additional backing store to about two million pixels.
+    const ratio = Math.min(dpr, 1.5, Math.sqrt(2e6 / Math.max(1, w * h)))
+    dust.width = Math.round(w * ratio)
+    dust.height = Math.round(h * ratio)
+    const context = dust.getContext('2d')!
+    context.scale(ratio, ratio)
+    stardust(context, w, h)
   }
   paintSky()
   window.addEventListener('resize', paintSky)
@@ -316,11 +324,19 @@ export function renderer(db: Catalog) {
         }
     }
     const pos = (v: Vec3) => project(v, origin, scale, cx, cy)
-    // Only the decorative sky moves. The extra margin keeps its edges offscreen.
+    // Only scenery uses parallax. Bound both offsets by the extra border
+    // around each layer. Local orbital motion is negligible at this scale.
     const depth = clamp(Math.log10((123e9 * LY) / span) / 20)
-    sky.style.transform = reduce
-      ? 'none'
-      : `translateX(${-Math.min(shift * 0.016, w * 0.008)}px) scale(${1.02 + 0.075 * depth})`
+    if (reduce) {
+      sky.style.transform = dust.style.transform = 'none'
+    } else {
+      const [dx, dy] = project(origin, [0, 0, 0], 1 / (LY + span + Math.hypot(...origin)), 0, 0)
+      const x = -dx * 0.038 * w - Math.min(shift, w) * 0.024
+      const y = -dy * 0.038 * h + verticalOffset * 0.08
+      sky.style.transform = `translate(${x * 0.18}px,${y * 0.18}px) scale(${1.03 + 0.065 * depth})`
+      dust.style.transform = `translate(${x}px,${y}px) scale(${1.15 + 0.38 * depth})`
+    }
+    dust.style.opacity = String(0.26 + 0.74 * depth)
     labelEdge = w - shift
     surveyCount = 0
     hits = []
@@ -328,12 +344,12 @@ export function renderer(db: Catalog) {
     g.clearRect(0, 0, w, h)
     const target = focus ? db[focus] : undefined
     const group = target?.type === 'group'
-    const end = focus ? 0 : clamp((p - 0.94) / 0.056)
+    const end = focus ? 0 : fadeIn(0.94, 0.996, p)
     function cloud(id: string, r: number, opacity: number) {
       if (r < 4 || r > h * 7 || opacity <= 0) return
       const [x, y] = pos(db[id].pos)
       if (x + r < 0 || y + r < 0 || x - r > w || y - r > h) return
-      g.globalAlpha = opacity
+      g.globalAlpha = opacity * fadeIn(4, 26, r) * (1 - fadeIn(4 * h, 7 * h, r))
       const frame = id === 'web' ? effects(db.web, 2 * r * dpr, time) : null
       g.drawImage(frame || field(id), x - r, y - r, 2 * r, 2 * r)
       g.globalAlpha = 1
@@ -342,20 +358,21 @@ export function renderer(db: Catalog) {
       cloud('kuiper', 50 * AU * scale, 0.65)
       if (hyp) cloud('oort', 100000 * AU * scale, 0.83)
       if (span > 6e7 * LY) {
-        const progress = clamp((p - 0.83) / 0.135)
+        const progress = fadeIn(0.83, 0.965, p)
         cloud(
           'web',
           (1.48 - 0.77 * progress) * h,
-          clamp(Math.log10(span / (6e7 * LY))) * 0.92 * (1 - end),
+          fadeIn(0, 1, Math.log10(span / (6e7 * LY))) * 0.92 * (1 - end),
         )
       }
     }
     let live = false
-    if (end > 0) {
-      const im = loadImage('cmb'),
-        width = Math.min(w * 0.97, h * 1.57)
-      if (!im) live = true
-      if (im) {
+    if (!focus && p > 0.83) {
+      // Begin decoding while the web is still visible.
+      const im = loadImage('cmb')
+      if (!im && end > 0) live = true
+      if (im && end > 0) {
+        const width = Math.min(w * 0.97, h * 1.57)
         g.globalAlpha = end * 0.68
         g.drawImage(im, cx - width / 2, cy - width / 4, width, width / 2)
         g.globalAlpha = 1
@@ -526,18 +543,22 @@ export function renderer(db: Catalog) {
         focus === 'exoplanets'
       const mode = layer(diam, primary)
       if (mode === 'hidden') continue
-      if (mode === 'point') {
-        r = o.id === 'sun' ? 5 : o.number ? 2.3 : primary ? 3 : 1.5
-        dot(x, y, o.color, r, hover === o.id || measure.includes(o.id))
-      } else if (o.id === focus && o.type === 'cluster' && o.children) {
-        g.save()
-        g.globalAlpha *= 0.21
-        body(o, x, y, r, time)
-        g.restore()
-      } else {
+      // Blend around the point-to-surface threshold without drawing a
+      // detailed body below 10 px or introducing a second hit target.
+      const detail = fadeIn(10, 16, diam)
+      const marker = o.id === 'sun' ? 5 : o.number ? 2.3 : primary ? 3 : 1.5
+      if (detail < 1) {
+        g.globalAlpha = (1 - end) * (1 - detail)
+        dot(x, y, o.color, marker, hover === o.id || measure.includes(o.id))
+      }
+      if (mode === 'point') r = marker
+      else if (detail > 0) {
         if (o.type !== 'galaxy' && o.type !== 'nebula' && o.type !== 'cluster') live = true
+        g.globalAlpha =
+          (1 - end) * detail * (o.id === focus && o.type === 'cluster' && o.children ? 0.21 : 1)
         body(o, x, y, r, time)
       }
+      g.globalAlpha = 1 - end
       hits.unshift({ x, y, id: o.id, r: Math.max(9, r) })
       if (
         !film &&

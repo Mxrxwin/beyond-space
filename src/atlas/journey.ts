@@ -52,7 +52,16 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     zoomTarget = 1
   let lastPaintTime = performance.now()
   let previous = performance.now(),
-    flight: { from: Scene; anchor?: string; elapsed: number; duration?: number } | null = null,
+    renderedFocus: string | null = null,
+    renderedProgress = 0,
+    flight: {
+      from: Scene
+      source: string | null
+      sourceProgress: number
+      anchor?: string
+      elapsed: number
+      duration?: number
+    } | null = null,
     shift = 0,
     verticalOffset = 0,
     sheetFraction = 0,
@@ -138,9 +147,11 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   function transition() {
     // Follow both endpoints as their orbits advance. Interrupted flights
     // start at the actual intermediate camera position.
-    const previousTarget = focus ?? 'earth'
+    const previousTarget = renderedFocus ?? 'earth'
     const anchor = scene.origin === db[previousTarget].pos ? previousTarget : undefined
-    flight = reduce ? null : { from: scene, elapsed: 0, anchor }
+    flight = reduce
+      ? null
+      : { from: scene, source: renderedFocus, sourceProgress: renderedProgress, elapsed: 0, anchor }
   }
   function play(on: boolean) {
     if (on) {
@@ -426,7 +437,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       id: focus || cam.id,
       step: cam.n,
       scrollingBack,
-      end: (focus || cam.id) === 'cmb',
+      end: (focus || cam.id) === 'cmb' && (!flight || renderedProgress >= 0.986),
       hint: p < 0.025 && !focus && !playing,
     }
   }
@@ -505,20 +516,43 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     const destination = framed
       ? pairScene(db[measure[0]], db[measure[1]], width - side, height, pairHeight)
       : { span: span * (height / Math.max(1, viewport)), origin }
+    renderedFocus = framed || focus === 'cmb' ? null : focus
+    renderedProgress = framed ? 0 : focus === 'cmb' ? 1 : p
     if (flight) {
       const from = flight.anchor ? { span: flight.from.span, origin: db[flight.anchor].pos } : flight.from
       flight.duration ??= flightDuration(from, destination)
       const progress = flight.elapsed / flight.duration
       scene = flightScene(from, destination, progress)
       if (progress >= 1) flight = null
-      else flight.elapsed += dt
+      else {
+        // Keep the departure view through the first half of the pan. This
+        // lets a departing planet or black hole shrink instead of vanishing.
+        const timelineLimit = Math.max(
+          flight.source ? 0 : flight.sourceProgress,
+          renderedFocus ? 0 : renderedProgress,
+        )
+        const nearStart = distance(scene.origin, from.origin)
+        const nearEnd = distance(scene.origin, destination.origin)
+        const leaving = nearStart === nearEnd ? progress < 0.5 : nearStart < nearEnd
+        if (leaving) {
+          renderedFocus = flight.source
+          renderedProgress = flight.sourceProgress
+        }
+        // The oldest light belongs at the far end of the scale. Drive its
+        // blend by the actual view on both the outbound and return legs.
+        if (timelineLimit > 0.83 && scene.span > 6e7 * LY) {
+          renderedFocus = null
+          renderedProgress = Math.min(timelineLimit, progressAtSpan((scene.span * viewport) / height))
+        }
+        flight.elapsed += dt
+      }
     } else scene = destination
     view.paint({
       ...scene,
       lang,
-      focus: framed || focus === 'cmb' ? null : focus,
+      focus: renderedFocus,
       hyp,
-      p: framed ? 0 : focus === 'cmb' ? 1 : p,
+      p: renderedProgress,
       shift,
       verticalOffset,
       time: clock,
@@ -529,7 +563,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       reduce,
     })
 
-    const label = [id, cam.n, p >= 0.986, p < 0.025].join('/')
+    const label = [id, cam.n, renderedProgress >= 0.986, p < 0.025].join('/')
     // The ruler and Solar System distances change as the bodies move.
     // Keep other React views independent of the animation loop.
     const movingCard = panel && (panel === 'sun' || ['moon', 'planet', 'dwarf'].includes(db[panel]?.type))

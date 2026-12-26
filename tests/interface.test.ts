@@ -474,3 +474,36 @@ test('mobile Fit both keeps both moving endpoints between the toolbar and the ru
   }
   journey.dispose()
 })
+
+test('a redirected flight keeps the source scene, and the CMB fades at the end of the actual zoom', () => {
+  const { journey, tick, frames } = setup()
+  journey.toggleOrbits()
+  tick()
+  journey.visit('sgr')
+  for (let i = 0; i < 68; i++) tick()
+  assert.equal(frames.at(-1)!.focus, 'sgr')
+  journey.visit('sirius')
+  for (let i = 0; i < 9; i++) tick()
+  const interrupted = frames.at(-1)!
+  assert.equal(interrupted.focus, 'sgr')
+  journey.visit('cmb')
+  tick()
+  const first = frames.at(-1)!
+  assert.deepEqual(first.origin, interrupted.origin)
+  assert.equal(first.span, interrupted.span)
+  assert.equal(first.focus, interrupted.focus)
+  assert.equal(journey.snapshot().end, false)
+  const start = frames.length
+  for (let i = 0; i < 68; i++) tick()
+  const blend = (f: PaintState) => f.focus === null && f.p > 0.94 && f.p < 0.996
+  assert.ok(frames.slice(start).some(blend))
+  assert.equal(journey.snapshot().end, true)
+  assert.equal(frames.at(-1)!.p, 1)
+  const turn = frames.length
+  journey.back()
+  for (let i = 0; i < 68; i++) tick()
+  assert.ok(frames.slice(turn).some(blend))
+  assert.equal(frames.at(-1)!.focus, 'sirius')
+  assert.equal(journey.snapshot().end, false)
+  journey.dispose()
+})

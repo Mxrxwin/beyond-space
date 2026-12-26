@@ -54,7 +54,8 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
     addEventListener: noop,
     getContext: (k: string) => (k === '2d' ? brush : gl),
   })
-  const sky = node()
+  const sky = node(),
+    dust = node()
   let resize: () => void = noop
   Object.assign(globalThis, {
     innerWidth: width,
@@ -66,7 +67,10 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
         if (key === 'resize') resize = fn
       },
     },
-    document: { querySelector: (id: string) => (id === '#sky' ? sky : node()), createElement: node },
+    document: {
+      querySelector: (id: string) => (id === '#sky' ? sky : id === '#stardust' ? dust : node()),
+      createElement: node,
+    },
   })
   const view = renderer(db)
   function draw(
@@ -93,7 +97,7 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
       reduce,
     })
   }
-  return { view, draw, stats, sky, resize }
+  return { view, draw, stats, sky, dust, resize }
 }
 
 test('Sagittarius A* stays clickable without drawing distant Solar System orbits', () => {
@@ -133,14 +137,18 @@ test('the Milky Way centre opens Sagittarius A* at the default galaxy zoom', () 
 })
 
 test('changing sky depth leaves the target centred and respects reduced motion', () => {
-  const { draw, view, sky } = instrument()
+  const { draw, view, sky, dust } = instrument()
   draw(db.sgr, 0)
-  const start = sky.style.transform
+  const start = sky.style.transform,
+    foreground = dust.style.transform
+  assert.notEqual(start, foreground)
   draw(db.sgr, 1, 10 * AU)
   assert.notEqual(sky.style.transform, start)
+  assert.notEqual(dust.style.transform, foreground)
   assert.equal(view.hit(504, 429), 'sgr')
   draw(db.sgr, 0, 10 * AU, db.sgr.pos, true)
   assert.equal(sky.style.transform, 'none')
+  assert.equal(dust.style.transform, 'none')
   assert.equal(view.hit(504, 429), 'sgr')
 })
 

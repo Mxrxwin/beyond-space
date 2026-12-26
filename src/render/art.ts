@@ -26,7 +26,19 @@ export function background(g: CanvasRenderingContext2D, w: number, h: number) {
   const rng = random()
   g.fillStyle = '#010204'
   g.fillRect(0, 0, w, h)
-  for (let i = 0; i < (w * h) / 400; i++) {
+  // A faint band of unresolved light, built once per viewport. The dark
+  // lane and the brighter knots are procedural, separate from survey data.
+  const dust = random(812)
+  const size = Math.min(w, h)
+  for (let i = 0; i < 110; i++) {
+    const t = dust()
+    const y = h * (0.84 - 0.68 * t + 0.055 * Math.sin(t * 10))
+    const offset = (dust() + dust() - 1) * size * 0.19
+    const radius = size * (0.045 + 0.115 * dust())
+    const warm = t > 0.58 && t < 0.82
+    glow(g, t * w, y + offset, radius, warm ? '#aa7763' : '#416590', 0.012 + 0.026 * dust())
+  }
+  for (let i = 0; i < (w * h) / 470; i++) {
     const x = rng() * w,
       y = rng() * h,
       s = rng() ** 7,
@@ -41,6 +53,29 @@ export function background(g: CanvasRenderingContext2D, w: number, h: number) {
     if (s > 0.985) {
       g.fillRect(x - 3, y - 0.15, 6, 0.3)
       g.fillRect(x - 0.15, y - 3, 0.3, 6)
+    }
+  }
+  g.globalAlpha = 1
+}
+// The small foreground layer has its own seed and is never hit-tested.
+export function stardust(g: CanvasRenderingContext2D, w: number, h: number) {
+  const rng = random(5127)
+  const palette = ['#b8dcff', '#ffdfba', '#f4f7ff', '#a3bfea']
+  for (let i = 0; i < (w * h) / 2350; i++) {
+    const x = rng() * w,
+      y = rng() * h
+    const strength = rng() ** 5
+    const color = palette[i % palette.length]
+    if (strength > 0.52) glow(g, x, y, 4 + strength * 7, color, 0.12 * strength)
+    g.fillStyle = color
+    g.globalAlpha = 0.24 + 0.62 * strength
+    g.beginPath()
+    g.arc(x, y, 0.32 + strength * 0.64, 0, Math.PI * 2)
+    g.fill()
+    if (strength > 0.86) {
+      g.globalAlpha = 0.3
+      g.fillRect(x - 4, y - 0.24, 8, 0.48)
+      g.fillRect(x - 0.2, y - 4, 0.4, 8)
     }
   }
   g.globalAlpha = 1
