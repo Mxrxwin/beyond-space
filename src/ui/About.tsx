@@ -3,12 +3,18 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 11</div>
+      <div className="eyebrow">Beyond Space · 12</div>
       <h1>BEYOND°</h1>
       <p>
         {tr(
           'Scroll from Earth to the oldest light we can see. Click a body to visit it. Click the current title for its details.',
           'Прокручивай от Земли к древнейшему доступному свету. Клик по объекту переносит к нему, по названию внизу открывает описание.',
+        )}
+      </p>
+      <p className="touch-help">
+        {tr(
+          'Swipe up to zoom out or down to zoom in. Pinch with two fingers for fine control. Tap the handle to expand a card. Swipe it down to collapse or close.',
+          'Смахни вверх, чтобы отдалиться, или вниз, чтобы приблизиться. Двумя пальцами можно точнее менять масштаб. Нажми на ручку карточки, чтобы развернуть её. Потяни вниз, чтобы свернуть или закрыть.',
         )}
       </p>
       <p>

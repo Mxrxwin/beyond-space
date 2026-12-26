@@ -1,6 +1,15 @@
 import { createOrbitClock, orbitalRates, defaultRateIndex } from './clock.js'
 import { createSurvey, type Survey } from './survey.js'
-import { camera, stops, focusSpan, pairScene, clamp, flightDuration, flightScene } from './camera.js'
+import {
+  camera,
+  progressAtSpan,
+  stops,
+  focusSpan,
+  pairScene,
+  clamp,
+  flightDuration,
+  flightScene,
+} from './camera.js'
 import { LY, AU, distance } from './orbits.js'
 import type { Catalog, Language, Scene, Point, Measurement } from './types.js'
 import type { renderer } from '../render/render.js'
@@ -45,7 +54,8 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   let previous = performance.now(),
     flight: { from: Scene; anchor?: string; elapsed: number; duration?: number } | null = null,
     shift = 0,
-    rulerOffset = 0,
+    verticalOffset = 0,
+    sheetFraction = 0,
     clock = 0,
     lastLabel = '',
     lastFrame = 0
@@ -228,7 +238,10 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       tool(false)
     }
   }
-  function scrub(delta: number) {
+  function pinch(ratio: number) {
+    if (ratio > 0 && Number.isFinite(ratio) && ratio !== 1) scrub(0, ratio)
+  }
+  function scrub(delta: number, ratio?: number) {
     framePair(false)
     if (playing) play(false)
     // The CMB search result is the final timeline view, not a zoomable body.
@@ -254,8 +267,8 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
           : focus === 'earth'
             ? 80
             : 32
-      zoomTarget = clamp(zoomTarget * Math.exp(delta * (stellar ? 54 : 27)), min, max)
-    } else goal = clamp(goal + delta)
+      zoomTarget = clamp(zoomTarget * (ratio ?? Math.exp(delta * (stellar ? 54 : 27))), min, max)
+    } else goal = ratio ? progressAtSpan(camera(goal).span * ratio) : clamp(goal + delta)
   }
 
   function click(x: number, y: number) {
@@ -414,7 +427,13 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       hint: p < 0.025 && !focus && !playing,
     }
   }
-  function draw(now: number, drawerWidth: number, height: number, width = height) {
+  function draw(
+    now: number,
+    drawerWidth: number,
+    height: number,
+    width = height,
+    rulerHeight = Math.min(height / 2, 420),
+  ) {
     const dt = clamp((now - previous) / 1000, 0, 0.08)
     previous = now
     if (playing) {
@@ -430,10 +449,27 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     if (Math.abs(goal - p) < 0.000025) p = goal
     // Leave the default ruler position clear without moving objects when the panel is dragged.
     const side = framed && width > 680 ? Math.min(width * 0.46, 388) : 0
-    const on = panel ? drawerWidth : side
-    const offset = framed && width <= 680 ? -Math.min(126, height * 0.135) : 0
-    rulerOffset += (offset - rulerOffset) * mix
-    if (Math.abs(offset - rulerOffset) < 0.2) rulerOffset = offset
+    const compact = width <= 680
+    const sheet = compact && panel
+    const on = panel && !compact ? drawerWidth : side
+    // The resting sheet covers the lower 44% of the screen. Expanding it
+    // temporarily overlays the scene without starting another camera move.
+    const top = Math.min(focus ? 152 : 104, height * 0.27)
+    const bottom = height * 0.56
+    // Fit the pair in the space between the toolbar and the live sheet,
+    // including the fold animation. The desktop ruler still sits on the right.
+    const rulerTop = 100
+    const pairHeight = framed && compact ? Math.max(1, height - rulerHeight - rulerTop) : height
+    const offset = sheet
+      ? (top + bottom) / 2 - height * 0.477
+      : framed && compact
+        ? rulerTop + pairHeight / 2 - height * 0.477
+        : 0
+    const openFraction = sheet ? 1 : 0
+    sheetFraction += (openFraction - sheetFraction) * mix
+    if (Math.abs(openFraction - sheetFraction) < 0.001) sheetFraction = openFraction
+    verticalOffset += (offset - verticalOffset) * mix
+    if (Math.abs(offset - verticalOffset) < 0.2) verticalOffset = offset
     shift += (on - shift) * mix
     if (Math.abs(on - shift) < 0.2) shift = on
     const cam = camera(p, hyp),
@@ -446,7 +482,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       zoom === zoomTarget &&
       p === goal &&
       shift === on &&
-      rulerOffset === offset &&
+      verticalOffset === offset &&
       !flight
     )
       return
@@ -458,9 +494,14 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       origin = focus ? o.pos : db.earth.pos
     if (!reduce) clock += clamp((now - lastPaintTime) / 1000, 0, 0.08)
     lastPaintTime = now
+    // Fit the globe on narrow screens. The rendered span also drives the
+    // scale bar and hit testing. Pair framing already accounts for width.
+    const available = height * 0.65
+    const area = available + ((bottom - top) * 1.15 - available) * sheetFraction
+    const viewport = compact ? Math.min(width * 1.18, area) : height
     const destination = framed
-      ? pairScene(db[measure[0]], db[measure[1]], width - side, height)
-      : { span, origin }
+      ? pairScene(db[measure[0]], db[measure[1]], width - side, height, pairHeight)
+      : { span: span * (height / Math.max(1, viewport)), origin }
     if (flight) {
       const from = flight.anchor ? { span: flight.from.span, origin: db[flight.anchor].pos } : flight.from
       flight.duration ??= flightDuration(from, destination)
@@ -476,7 +517,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       hyp,
       p: framed ? 0 : focus === 'cmb' ? 1 : p,
       shift,
-      rulerOffset,
+      verticalOffset,
       time: clock,
       orbitDays: orbitRunning ? orbits.days : undefined,
       film,
@@ -504,7 +545,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
           !o.d &&
           (o.type === 'quasar' || o.type === 'exoplanet' || (o.type === 'star' && scene.span < LY * 0.01))
         ))
-    const km = (scene.span * 125) / height,
+    const km = (scene.span * (compact ? 74 : 125)) / height,
       unit = km >= LY * 0.1 ? LY : km >= AU * 0.1 ? AU : 1
     const base = unit * 10 ** Math.floor(Math.log10(km / unit))
     const value = base * (km / base >= 5 ? 5 : km / base >= 2 ? 2 : 1)
@@ -534,6 +575,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     home,
     cinematic,
     scrub,
+    pinch,
     click,
     language,
     hypotheses,

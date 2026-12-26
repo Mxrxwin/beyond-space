@@ -1,7 +1,8 @@
 import { OrbitClock } from './OrbitClock.js'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { types } from '../atlas/catalog.js'
 import { stops, clamp } from '../atlas/camera.js'
+import { mapGestures } from './gestures.js'
 import { Search } from './Search.js'
 import { Ruler } from './Ruler.js'
 import type { Journey, Snapshot } from '../atlas/journey.js'
@@ -175,7 +176,8 @@ function Timeline({ state, journey }: Props) {
         </div>
         <div id="hint" style={{ opacity: hint && !state.measuring ? 1 : 0 }}>
           <Icon name="mouse" />
-          {tr('Scroll to explore', 'Прокрути, чтобы начать')}
+          <span>{tr('Scroll to explore', 'Прокрути, чтобы начать')}</span>
+          <span className="swipe-hint">{tr('↑ Swipe up to explore', '↑ Смахни вверх')}</span>
         </div>
         <div id="scale">
           <div id="units" />
@@ -217,6 +219,11 @@ function Timeline({ state, journey }: Props) {
 function Drawer({ state, journey }: Props) {
   const { lang, panel, db, hyp } = state
   const [copied, setCopied] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const drag = useRef<{ id: number; y: number } | null>(null)
+  const skipClick = useRef(false)
+  const drawer = useRef<HTMLElement>(null)
+  const article = useRef<HTMLElement>(null)
   const tr = (a: string, b: string) => (lang ? b : a)
   async function copy() {
     try {
@@ -227,11 +234,13 @@ function Drawer({ state, journey }: Props) {
     }
   }
   useLayoutEffect(() => {
-    document.getElementById('drawer')!.scrollTop = 0
+    drawer.current!.scrollTop = 0
+    article.current!.scrollTop = 0
+    setExpanded(panel === 'about')
     setCopied(false)
   }, [panel, lang])
   return (
-    <aside id="drawer" inert={!panel}>
+    <aside id="drawer" ref={drawer} inert={!panel} data-expanded={expanded}>
       <div id="top">
         <Button
           id="url"
@@ -240,9 +249,49 @@ function Drawer({ state, journey }: Props) {
           action={copy}
           text
         />
+        <button
+          id="sheet-grip"
+          aria-controls="details"
+          aria-expanded={expanded}
+          aria-label={
+            expanded
+              ? tr('Collapse details', 'Свернуть описание')
+              : tr('Expand details', 'Развернуть описание')
+          }
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current = { id: e.pointerId, y: e.clientY }
+            skipClick.current = false
+          }}
+          onPointerMove={(e) => {
+            if (drag.current?.id !== e.pointerId) return
+            const dy = e.clientY - drag.current.y
+            if (Math.abs(dy) > 6) skipClick.current = true
+            drawer.current!.style.setProperty('--pull', dy + 'px')
+          }}
+          onPointerUp={(e) => {
+            if (drag.current?.id !== e.pointerId) return
+            const dy = e.clientY - drag.current.y
+            if (Math.abs(dy) > 6) skipClick.current = true
+            if (dy < -30) setExpanded(true)
+            if (dy > 30) {
+              if (expanded) setExpanded(false)
+              else journey.close()
+            }
+          }}
+          onLostPointerCapture={(e) => {
+            if (drag.current?.id !== e.pointerId) return
+            drag.current = null
+            drawer.current!.style.removeProperty('--pull')
+          }}
+          onClick={(e) => {
+            if (!skipClick.current || e.detail === 0) setExpanded(!expanded)
+          }}
+        />
         <Button id="close" symbol="close" label={tr('Close', 'Закрыть')} action={journey.close} />
       </div>
-      <article>
+      <article id="details" ref={article}>
         {panel === 'about' ? (
           <About lang={lang} />
         ) : (
@@ -268,7 +317,13 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   const { signal } = events
   let fade: number | undefined,
     frame = 0
-  world.addEventListener('click', (e) => journey.click(e.clientX, e.clientY), { signal })
+  const gestures = mapGestures(journey)
+  world.addEventListener('pointerdown', gestures.down, { signal })
+  world.addEventListener('pointermove', gestures.move, { signal })
+  world.addEventListener('pointerup', gestures.up, { signal })
+  world.addEventListener('pointercancel', gestures.up, { signal })
+  world.addEventListener('lostpointercapture', gestures.up, { signal })
+  world.addEventListener('click', gestures.click, { signal })
   world.addEventListener(
     'wheel',
     (e) => {
@@ -294,6 +349,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     'keydown',
     (e) => {
       if (document.getElementById('atlas-search') || e.isComposing || e.defaultPrevented) return
+      if (e.target === el('sheet-grip') && e.key === ' ') return
       if (
         !e.ctrlKey &&
         !e.metaKey &&
@@ -325,7 +381,8 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   if (location.hash) void journey.deepLink()
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
-    const result = journey.draw(now, drawer.offsetWidth, innerHeight, innerWidth)
+    const rulerHeight = innerWidth <= 680 ? document.getElementById('measure')?.offsetHeight : undefined
+    const result = journey.draw(now, drawer.offsetWidth, innerHeight, innerWidth, rulerHeight)
     if (!result) return
     if (result.state) update(result.state)
     const { p, hidden, value, lang, width } = result

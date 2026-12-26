@@ -1,6 +1,6 @@
 # BEYOND° · Beyond Space
 
-A desktop atlas that follows a continuous change of scale from Earth to the cosmic microwave background. English and Russian. The interface uses React 19 and strict TypeScript. The renderer uses Canvas and WebGL. No API keys, application server or database are required.
+An interactive atlas that follows a continuous change of scale from Earth to the cosmic microwave background. English and Russian. The interface uses React 19 and strict TypeScript. The renderer uses Canvas and WebGL. No API keys, application server or database are required.
 
 ## Run
 
@@ -12,6 +12,12 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 - `npm run build` checks types and creates both builds in `dist/`.
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
+
+## Touch navigation in 0.12
+
+Swipe up on the map to zoom out and down to zoom in. Spread two fingers to zoom in or pinch to zoom out. The same gestures work within a focused object. Use Back or Main journey to leave the close-up. A tap still opens an object or selects a ruler endpoint.
+
+At widths up to 680 CSS pixels, details open in a bottom sheet. Tap the handle or drag it up to expand, swipe it down to collapse, then down again to dismiss. Scroll inside the sheet to read the full card. The camera keeps the object above the resting sheet and the scale bar uses the same zoom as the map.
 
 ## Object search in 0.11
 
@@ -95,4 +101,4 @@ The atlas also adds 99 Messier entries. Open the Virgo Cluster to explore its se
 
 ## Limitations
 
-The atlas uses a curated subset of objects and approximate positions. See [sources and modelling limits](SOURCES.md). The background, belt particles and web filaments are illustrations. Wider catalogue coverage and broader mobile support remain future work.
+The atlas uses a curated subset of objects and approximate positions. See [sources and modelling limits](SOURCES.md). The background, belt particles and web filaments are illustrations. Wider catalogue coverage and physical-device testing remain future work.

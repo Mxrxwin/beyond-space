@@ -14,6 +14,15 @@ export const stops: [number, number, string][] = [
   [0.9, 1.9e9 * LY, 'web'],
   [1, 123e9 * LY, 'cmb'],
 ]
+// Invert the same exponential interpolation used by camera().
+export function progressAtSpan(span: number) {
+  const i = stops.findIndex(([, size]) => size >= span)
+  if (i < 0) return 1
+  if (i === 0) return 0
+  const [t, a] = stops[i - 1],
+    [end, b] = stops[i]
+  return t + ((end - t) * Math.log(span / a)) / Math.log(b / a)
+}
 export function camera(p: number, hyp = true) {
   const n = stops.findLastIndex(([t]) => p >= t)
   const [t, a, initial] = stops[n],
@@ -32,11 +41,19 @@ export function camera(p: number, hyp = true) {
 }
 // Use the 3D separation rather than changing zoom as the viewing angle changes.
 // The midpoint stays on screen even when both bodies move.
-export function pairScene(a: Body, b: Body, width: number, height: number): Scene {
+export function pairScene(
+  a: Body,
+  b: Body,
+  width: number,
+  height: number,
+  visibleHeight = height,
+): Scene {
   const clearance = distance(a.pos, b.pos) + Math.max(a.d, b.d)
   return {
     origin: mult(add(a.pos, b.pos), 0.5),
-    span: Math.max(1, clearance) * Math.max(2.45, (1.55 * height) / Math.max(width, 1)),
+    span:
+      Math.max(1, clearance) *
+      Math.max(2.45, (1.55 * height) / Math.max(width, 1), (1.4 * height) / Math.max(visibleHeight, 1)),
   }
 }
 

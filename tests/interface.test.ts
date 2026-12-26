@@ -227,7 +227,7 @@ test('ruler presets track the pair, preserve the focal object and restore naviga
   journey.framePair(false)
   tick()
   assert.equal(frames.at(-1)!.span, original.span)
-  assert.equal(frames.at(-1)!.rulerOffset, 0)
+  assert.equal(frames.at(-1)!.verticalOffset, 0)
   assert.deepEqual(frames.at(-1)!.origin, original.origin)
   assert.deepEqual(journey.snapshot().measure, ['earth', 'moon'])
   journey.framePair(true)
@@ -312,7 +312,7 @@ test('both presets fit beside the desktop ruler or above the phone sheet', () =>
           frame.origin,
           height / frame.span,
           center,
-          height * 0.477 + frame.rulerOffset!,
+          height * 0.477 + frame.verticalOffset!,
         )
         assert.ok(x > 0 && x < width - frame.shift)
         assert.ok(y > 100 && y < (width < 680 ? height - 320 : height - 88))
@@ -386,5 +386,91 @@ test('search destinations use focus history, keep orbital pause and support HIP 
   assert.deepEqual(journey.snapshot().measure, ['earth', 'hip-30438'])
   assert.equal(journey.snapshot().framed, true)
   assert.equal(journey.snapshot().orbitRunning, false)
+  journey.dispose()
+})
+
+test('pinching scales the main journey and a focused globe while preserving history and orbital pause', () => {
+  const { journey, frames, tick } = setup(true)
+  journey.toggleOrbits()
+  journey.seek(0.21)
+  tick()
+  const initial = frames.at(-1)!.span
+  journey.pinch(2)
+  const saved = tick().p
+  assert.ok(Math.abs(frames.at(-1)!.span / initial - 2) < 1e-8)
+  journey.visit('saturn')
+  tick()
+  const local = frames.at(-1)!.span
+  journey.pinch(1.6)
+  journey.pinch(NaN)
+  tick()
+  assert.ok(Math.abs(frames.at(-1)!.span / local - 1.6) < 1e-8)
+  assert.equal(journey.snapshot().panel, 'saturn')
+  journey.back()
+  assert.equal(tick().p, saved)
+  assert.ok(Math.abs(frames.at(-1)!.span / initial - 2) < 1e-8)
+  assert.equal(journey.snapshot().orbitRunning, false)
+  journey.dispose()
+})
+
+test('portrait globes fit above the resting sheet and the scale follows the camera after rotation', () => {
+  const { journey, frames, markup } = setup(true)
+  let now = performance.now()
+  const { db } = journey.snapshot()
+  for (const [w, h] of [
+    [320, 568],
+    [390, 844],
+    [430, 932],
+    [600, 800],
+  ]) {
+    journey.home()
+    journey.draw((now += 50), w, h, w)
+    assert.ok((db.earth.d * h) / frames.at(-1)!.span < w)
+    journey.visit('jupiter')
+    const result = journey.draw((now += 50), w, h, w)!
+    const frame = frames.at(-1)!
+    const y = h * 0.477 + frame.verticalOffset!
+    const r = (db.jupiter.d * h) / (2 * frame.span)
+    assert.equal(frame.shift, 0)
+    assert.ok(r * 2 < w && y - r > 140 && y + r < h * 0.56)
+    assert.ok(Math.abs((result.width * frame.span) / h - result.value) < 1e-5)
+    assert.match(markup(), /id="sheet-grip".*aria-expanded="false"/)
+    journey.draw((now += 50), 360, 768, 1024)
+    assert.equal(frames.at(-1)!.verticalOffset, 0)
+    assert.equal(frames.at(-1)!.shift, 360)
+  }
+  journey.dispose()
+})
+
+test('mobile Fit both keeps both moving endpoints between the toolbar and the ruler sheet', () => {
+  const { journey, frames } = setup(true)
+  journey.setRate(4)
+  journey.tool(true)
+  journey.measurePair('earth', 'moon')
+  const { db } = journey.snapshot()
+  let now = performance.now()
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [600, 800],
+  ]) {
+    for (const sheet of [height / 2, 64]) {
+      for (let i = 0; i < 32; i++) {
+        journey.draw((now += 50), width, height, width, sheet)
+        const frame = frames.at(-1)!
+        for (const body of [db.earth, db.moon]) {
+          const [x, y] = project(
+            body.pos,
+            frame.origin,
+            height / frame.span,
+            width / 2,
+            height * 0.477 + frame.verticalOffset!,
+          )
+          assert.ok(x > 12 && x < width - 12)
+          assert.ok(y > 112 && y < height - sheet - 12)
+        }
+      }
+    }
+  }
   journey.dispose()
 })

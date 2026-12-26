@@ -232,7 +232,7 @@ export function renderer(db: Catalog) {
     hyp,
     p,
     shift,
-    rulerOffset = 0,
+    verticalOffset = 0,
     time,
     orbitDays,
     film,
@@ -242,7 +242,7 @@ export function renderer(db: Catalog) {
   }: PaintState) {
     const scale = h / span,
       cx = (w - shift) / 2,
-      cy = h * 0.477 + rulerOffset
+      cy = h * 0.477 + verticalOffset
     const pos = (v: Vec3) => project(v, origin, scale, cx, cy)
     // Only the decorative sky moves. The extra margin keeps its edges offscreen.
     const depth = clamp(Math.log10((123e9 * LY) / span) / 20)
@@ -458,7 +458,12 @@ export function renderer(db: Catalog) {
         g.restore()
       } else body(o, x, y, r, time)
       hits.unshift({ x, y, id: o.id, r: Math.max(9, r) })
-      if (!film && r < 0.22 * h && primary && !(o.id === focus && o.children && o.type === 'cluster'))
+      if (
+        !film &&
+        r < 0.22 * (w <= 680 ? Math.min(w, h) : h) &&
+        primary &&
+        !(o.id === focus && o.children && o.type === 'cluster')
+      )
         names.push({ o, x, y, r: Math.max(r, bound) })
     }
     if (!film) {

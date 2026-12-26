@@ -548,10 +548,12 @@ body.open #end strong {
 header {
   z-index: 3;
 }
-body.open header {
-  right: calc(var(--panel) + var(--edge));
+@media (min-width: 681px) {
+  body.open header {
+    right: calc(var(--panel) + var(--edge));
+  }
 }
-@media (max-width: 1040px) {
+@media (min-width: 681px) and (max-width: 1040px) {
   body.open nav > :not(#orbit-clock, #search) {
     display: none;
   }
@@ -704,8 +706,26 @@ body.open header {
     display: none;
   }
 }
-/* On narrow screens the clock shares the top line with the brand.
-   Leave the drawer's link and close button accessible when it opens. */
+#world {
+  touch-action: none;
+}
+#sheet-grip,
+.swipe-hint,
+.touch-help {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 680px) {
+  button[data-tip]:hover:after,
+  #hint svg,
+  #hint span:first-of-type {
+    display: none;
+  }
+  .swipe-hint,
+  .touch-help {
+    display: block;
+  }
+}
+/* On narrow screens the clock shares the top line with the brand. */
 @media (max-width: 680px) {
   :root {
     --edge: 16px;
@@ -736,32 +756,123 @@ body.open header {
     display: none;
   }
   #history {
-    top: 108px;
+    top: 104px;
+    gap: 10px;
   }
-  /* Let the toolbar sit above the drawer while the map controls stay behind it. */
-  body.open #ui {
-    display: contents;
+  #history button {
+    padding: 9px 12px;
+    font-size: 12px;
   }
-  body.open header {
-    top: 17px;
-    right: calc(var(--edge) + 54px);
+  footer {
+    bottom: max(16px, env(safe-area-inset-bottom));
   }
-  body.open #brand {
-    display: none;
+  #player {
+    gap: 14px;
   }
-  body.open #orbit-clock {
-    position: relative;
+  #seek {
+    height: 44px;
+    touch-action: none;
   }
-  body.open #search {
-    order: -1;
+  #hint {
+    bottom: 133px;
+    font-size: 12px;
   }
-  body.open #top {
-    padding-inline: var(--edge);
+  #meta,
+  #scale {
+    bottom: 62px;
   }
-  body.open #top #url {
+  #units,
+  #step,
+  #category {
+    font-size: 10px;
+  }
+  #category {
+    letter-spacing: 0.09em;
+    gap: 6px;
+  }
+  #end {
+    white-space: normal;
+    width: calc(100% - 32px);
+  }
+  #endLabel {
+    line-height: 1.5;
+  }
+  #end strong {
+    font-size: 11.5vw;
+  }
+  body.open footer,
+  body.open #end {
+    visibility: hidden;
+  }
+  #drawer {
+    inset: auto 0 0;
+    width: 100%;
+    --sheet-height: 44dvh;
+    height: clamp(72px, calc(var(--sheet-height) - var(--pull, 0px)), 100dvh - 102px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: linear-gradient(160deg, #111317fa, #060709fc 80%);
+    border: 1px solid #ffffff26;
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -12px 50px #0005;
+    transform: translateY(110%);
+    transition:
+      transform 0.32s cubic-bezier(0.22, 0.8, 0.24, 1),
+      height 0.32s cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  body.open #drawer {
+    transform: none;
+  }
+  #drawer[data-expanded='true'] {
+    --sheet-height: calc(100dvh - 102px);
+  }
+  #drawer:has(#sheet-grip:active) {
+    transition: none;
+  }
+  #top {
+    flex: none;
+    padding: 4px 12px;
+    background: none;
+  }
+  #top #url,
+  #top #close {
     font-size: 0;
+    width: 44px;
+    height: 44px;
     gap: 0;
-    width: 36px;
+  }
+  #top #sheet-grip {
+    display: flex;
+    flex: 1;
+    height: 44px;
+    touch-action: none;
+    cursor: grab;
+  }
+  #sheet-grip::before {
+    content: '';
+    width: 42px;
+    height: 4px;
+    border-radius: 5px;
+    background: #ffffff57;
+  }
+  #sheet-grip:active::before {
+    background: var(--ice);
+  }
+  #drawer article {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 22px max(32px, env(safe-area-inset-bottom));
+    scrollbar-width: thin;
+  }
+  #drawer h1 {
+    margin: 8px 0 14px;
+    font-size: 32px;
+    overflow-wrap: anywhere;
+  }
+  #drawer article img {
+    height: 146px;
   }
 }
 @media (max-height: 340px) {
@@ -1076,7 +1187,7 @@ body.open header {
     position: fixed;
     inset: auto 0 0;
     width: 100%;
-    max-height: min(66svh, 420px);
+    max-height: min(50dvh, 420px);
     padding: 0 max(3px, env(safe-area-inset-right)) env(safe-area-inset-bottom)
       max(3px, env(safe-area-inset-left));
     border: 1px solid #ffffff26;
@@ -1090,7 +1201,10 @@ body.open header {
     transition: none;
   }
   .measure-top {
-    position: relative;
+    position: sticky;
+    top: 0;
+    background: #101215;
+    z-index: 1;
     padding: 0 12px 0 16px;
   }
   .measure-grip {
@@ -1115,16 +1229,29 @@ body.open header {
   .measure-bottom button {
     min-height: 42px;
   }
+  .measure-values {
+    gap: 0;
+    padding: 4px 0;
+  }
+  .measure-values div {
+    padding: 8px 0;
+  }
+  .measure-values div:last-child {
+    border-bottom: none;
+  }
   .measure-values dd {
+    margin: 0;
     font-size: 16px;
   }
   #ui:has(#measure) footer {
     visibility: hidden;
   }
   #meta {
-    max-width: calc(100vw - 40px);
+    max-width: calc(100% - 94px);
   }
   #name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
     font-size: clamp(24px, 7.2vw, 38px);
     gap: 6px;
   }
@@ -1308,7 +1435,7 @@ body.open header {
 .search-status p {
   margin: 4px 0 10px;
 }
-@media (max-width: 780px) {
+@media (min-width: 681px) and (max-width: 780px) {
   body.open #brand {
     visibility: hidden;
   }
