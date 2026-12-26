@@ -84,6 +84,12 @@ const paths = {
       <path d="M10 13A5 5 0 0 0 17 13L21 9A5 5 0 0 0 14 2L11 5 M14 11A5 5 0 0 0 7 11L3 15A5 5 0 0 0 10 22L13 19" />
     </>
   ),
+  swipe: (
+    <>
+      <path d="M12 16V3m-5 5 5-5 5 5" />
+      <circle cx="12" cy="19" r="2.5" />
+    </>
+  ),
   mouse: (
     <>
       <rect x="5" y="1" width="14" height="22" rx="7" />

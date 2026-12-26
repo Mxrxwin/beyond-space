@@ -3,38 +3,69 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 14</div>
-      <h1>BEYOND°</h1>
+      <div className="eyebrow">Beyond Space · 15</div>
+      <h1 id="card-title">BEYOND°</h1>
       <p>
         {tr(
-          'Scroll from Earth to the oldest light we can see. Click a body to visit it. Click the current title for its details.',
-          'Прокручивай от Земли к древнейшему доступному свету. Клик по объекту переносит к нему, по названию внизу открывает описание.',
+          'Travel from Earth to the oldest light we can see. Select an object to visit it or its title to open the details.',
+          'Пройди путь от Земли до древнейшего света, который мы можем наблюдать. Нажми на объект, чтобы подлететь к нему, или на название внизу, чтобы открыть описание.',
+        )}
+      </p>
+      <h3>{tr('Navigation', 'Навигация')}</h3>
+      <p className="desktop-help">
+        {tr(
+          'Scroll down to zoom out and up to zoom in. Search by name in English or Russian, or try M31 or HIP 30438.',
+          'Прокрути вниз, чтобы отдалиться, или вверх, чтобы приблизиться. Ищи по названию на русском или английском. Попробуй M31 или HIP 30438.',
         )}
       </p>
       <p className="touch-help">
         {tr(
-          'Swipe up to zoom out or down to zoom in. Pinch with two fingers for fine control. Tap the handle to expand a card. Swipe it down to collapse or close.',
-          'Смахни вверх, чтобы отдалиться, или вниз, чтобы приблизиться. Двумя пальцами можно точнее менять масштаб. Нажми на ручку карточки, чтобы развернуть её. Потяни вниз, чтобы свернуть или закрыть.',
+          'Swipe up to zoom out or down to zoom in. Pinch with two fingers for fine control. Drag the handle up to expand a card, down to collapse or close it.',
+          'Смахни вверх, чтобы отдалиться, или вниз, чтобы приблизиться. Двумя пальцами можно точнее менять масштаб. Потяни ручку карточки вверх, чтобы развернуть её, или вниз, чтобы свернуть или закрыть.',
         )}
       </p>
+      <dl className="shortcuts">
+        {[
+          [tr('Search in English or Russian', 'Поиск на русском и английском'), '/'],
+          [tr('Select a result', 'Выбор результата'), '↑', '↓', 'Enter'],
+          [tr('Back one level', 'На шаг назад'), 'Backspace', 'Del'],
+          [tr('Main journey', 'К путешествию'), 'Home'],
+          [tr('Autoplay on the map', 'Автопрокрутка на карте'), tr('Space', 'Пробел')],
+          [tr('Cinema mode', 'Кинорежим'), 'C'],
+          [tr('Close or exit cinema', 'Закрыть или выйти из кинорежима'), 'Esc'],
+        ].map(([action, ...keys]) => (
+          <div key={action}>
+            <dt>{action}</dt>
+            <dd>
+              {keys.map((key) => (
+                <kbd key={key}>{key}</kbd>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <h3>{tr('Orbit clock', 'Движение по орбитам')}</h3>
       <p>
         {tr(
-          'Press / to search in English or Russian. Use the arrow keys and Enter to choose a result. Backspace / Delete steps back. Home returns to your journey. Space toggles autoplay. C hides the controls. Esc closes a panel or leaves cinema mode.',
-          'Нажми / для поиска на русском или английском. Выбирай стрелками и нажми Enter. Backspace / Delete возвращает на шаг. Home — к путешествию. Пробел запускает автопрокрутку. C скрывает управление. Esc закрывает панель или выводит из кинорежима.',
+          'The clock starts at six model hours per second. Tap it to pause or resume orbits. Use the arrow, a long press or a right-click to change speed. Autoplay is independent.',
+          'За секунду проходит шесть модельных часов. Нажми на часы, чтобы остановить или продолжить движение. Для выбора скорости нажми на стрелку, зажми часы или кликни правой кнопкой. Автопрокрутка работает независимо.',
         )}
       </p>
-      <h3>
-        {tr(
-          'Distances use 3D positions. The screen is an orthographic projection. The ruler frames both objects automatically and shows their 3D and projected distances. Light time assumes fixed positions and ignores cosmic expansion. Small dots are markers. The clock in the toolbar starts at six model hours per second. Click to pause or resume orbits. Right-click, hold the clock or tap the arrow to open the speed wheel. Exoplanet phases and surfaces are illustrative. Moon orbits are approximate.',
-          'Расстояния рассчитаны в трёх измерениях. Вид на экране — ортографическая проекция. После выбора второго объекта линейка берёт оба объекта в кадр и показывает расстояние в пространстве и его проекцию. Время пути света оценено при неподвижных объектах без учёта расширения Вселенной. Точки обозначают мелкие объекты. Часы в верхней панели запускаются со скоростью 6 модельных часов в секунду. Левый клик останавливает движение и скрывает следы. Повторный клик продолжает движение. Чтобы выбрать скорость, нажми на стрелку, удерживай часы или кликни по ним правой кнопкой. Орбиты спутников приближённые. Фазы и поверхности экзопланет показаны условно.',
-        )}
-      </h3>
+      <h3>{tr('Ruler', 'Линейка')}</h3>
       <p>
         {tr(
-          'Lighting, the surfaces of dwarf planets and moons other than our Moon, background stars, galaxy shapes and filaments are illustrations. The catalogue is a selection. The ruler measures between centres.',
-          'Освещение, поверхности карликовых планет и спутников, кроме Луны, фоновые звёзды, форма галактик и нити показаны условно. Каталог выборочный. Линейка измеряет расстояния между центрами.',
+          'Choose two objects on the map or through search to frame them together. The ruler measures between centres. The orthographic map omits depth, so the projected distance can be shorter. Light time assumes fixed positions and ignores cosmic expansion.',
+          'Выбери два объекта на карте или через поиск, чтобы увидеть их вместе. Линейка измеряет расстояние между центрами. На ортографической проекции нет глубины, поэтому расстояние на карте может быть меньше. Время пути света рассчитано для неподвижных объектов без учёта расширения Вселенной.',
         )}
       </p>
+      <h3>{tr('Model limits', 'Границы модели')}</h3>
+      <p>
+        {tr(
+          'The catalogue is selective. Small dots mark positions. Moon orbits are approximate. Lighting, background stars, galaxy shapes, filaments, exoplanet phases and the surfaces of exoplanets, dwarf planets and moons other than our Moon are illustrations.',
+          'В атлас вошла часть известных объектов. Точки обозначают их положение. Орбиты спутников приближённые. Освещение, фоновые звёзды, форма галактик, нити, фазы экзопланет и поверхности экзопланет, карликовых планет и спутников, кроме Луны, показаны условно.',
+        )}
+      </p>
+      <h3>{tr('Sources and credits', 'Источники и авторы')}</h3>
       <small>
         {new Date().toISOString().slice(0, 10)} UTC · JPL · NASA · ESA
         <br />

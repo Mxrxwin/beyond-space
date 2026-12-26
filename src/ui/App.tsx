@@ -2,6 +2,7 @@ import { OrbitClock } from './OrbitClock.js'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { types } from '../atlas/catalog.js'
 import { stops, clamp } from '../atlas/camera.js'
+import { controlKey } from './keyboard.js'
 import { mapGestures } from './gestures.js'
 import { Search } from './Search.js'
 import { Ruler } from './Ruler.js'
@@ -16,6 +17,8 @@ function Button({
   symbol,
   label,
   pressed,
+  controls,
+  expanded,
   action,
   text = false,
   tip = false,
@@ -24,6 +27,8 @@ function Button({
   symbol: SymbolName
   label: string
   pressed?: boolean
+  controls?: string
+  expanded?: boolean
   action: () => void
   text?: boolean
   tip?: boolean
@@ -33,6 +38,8 @@ function Button({
       id={id}
       aria-label={label}
       aria-pressed={pressed}
+      aria-controls={controls}
+      aria-expanded={expanded}
       title={tip ? undefined : label}
       data-tip={tip ? label : undefined}
       onClick={action}
@@ -43,7 +50,12 @@ function Button({
   )
 }
 
-function Header({ state, journey }: Props) {
+function Header({
+  state,
+  journey,
+  search,
+  searching,
+}: Props & { search: () => void; searching: boolean }) {
   const { lang, hyp, muted, measuring, focus } = state
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
@@ -62,13 +74,24 @@ function Header({ state, journey }: Props) {
         </button>
         <nav>
           {!state.film && <OrbitClock state={state} journey={journey} />}
-          <Search state={state} journey={journey} />
+          <button
+            id="search"
+            aria-label={tr('Search objects', 'Поиск объектов')}
+            data-tip={tr('Search objects · /', 'Поиск объектов · /')}
+            aria-haspopup="dialog"
+            aria-expanded={searching}
+            onClick={search}
+          >
+            <Icon name="search" />
+          </button>
           <Button
             id="ruler"
             symbol="ruler"
             label={tr('Measure distance', 'Измерить расстояние')}
             action={() => journey.tool(!measuring)}
             pressed={measuring}
+            controls={measuring ? 'measure' : undefined}
+            expanded={measuring}
             tip
           />
           <Button
@@ -97,7 +120,12 @@ function Header({ state, journey }: Props) {
             tip
           />
           <i />
-          <button id="lang" title={tr('Русский', 'English')} onClick={journey.language}>
+          <button
+            id="lang"
+            aria-label={tr('Switch to Russian', 'Переключить на английский')}
+            title={tr('Русский', 'English')}
+            onClick={journey.language}
+          >
             {tr('EN', 'RU')}
           </button>
           <Button
@@ -105,6 +133,8 @@ function Header({ state, journey }: Props) {
             symbol="about"
             label={tr('About the atlas', 'Об атласе')}
             action={journey.about}
+            controls="drawer"
+            expanded={state.panel === 'about'}
             tip
           />
         </nav>
@@ -114,7 +144,7 @@ function Header({ state, journey }: Props) {
         <Button
           id="home"
           symbol="home"
-          label={tr('Main journey', 'К основному скроллу')}
+          label={tr('Main journey', 'К путешествию')}
           action={journey.home}
           text
         />
@@ -131,7 +161,15 @@ function RevealedTitle({ state, journey }: Props) {
   if (label.title !== title)
     setLabel({ title, previous: label.title, reverse: !state.focus && state.scrollingBack })
   return (
-    <button id="name" onClick={journey.title} aria-label={title}>
+    <button
+      id="name"
+      onClick={journey.title}
+      aria-label={title}
+      title={title}
+      aria-controls="drawer"
+      aria-expanded={state.panel === id}
+      data-long={title.length > 16}
+    >
       <span
         key={title}
         className="title-mask"
@@ -174,10 +212,15 @@ function Timeline({ state, journey }: Props) {
           </div>
           <RevealedTitle state={state} journey={journey} />
         </div>
-        <div id="hint" style={{ opacity: hint && !state.measuring ? 1 : 0 }}>
-          <Icon name="mouse" />
-          <span>{tr('Scroll to explore', 'Прокрути, чтобы начать')}</span>
-          <span className="swipe-hint">{tr('↑ Swipe up to explore', '↑ Смахни вверх')}</span>
+        <div id="hint" aria-hidden={!hint || state.measuring || !!state.panel || end}>
+          <span className="scroll-hint">
+            <Icon name="mouse" />
+            {tr('Scroll to zoom out', 'Прокрути вниз, чтобы отдалиться')}
+          </span>
+          <span className="swipe-hint">
+            <Icon name="swipe" />
+            {tr('Swipe up to zoom out', 'Смахни вверх, чтобы отдалиться')}
+          </span>
         </div>
         <div id="scale">
           <div id="units" />
@@ -203,6 +246,12 @@ function Timeline({ state, journey }: Props) {
               min="0"
               max="10000"
               defaultValue={0}
+              aria-valuetext={
+                pad(step + 1) +
+                ' / ' +
+                pad(stops.length) +
+                (state.focus ? '' : ' · ' + db[id].names[lang])
+              }
               id="seek"
               aria-label={tr('Scale', 'Масштаб')}
               onInput={(e) => journey.seek(e.currentTarget.valueAsNumber / 10000)}
@@ -234,13 +283,20 @@ function Drawer({ state, journey }: Props) {
     }
   }
   useLayoutEffect(() => {
-    drawer.current!.scrollTop = 0
     article.current!.scrollTop = 0
     setExpanded(panel === 'about')
     setCopied(false)
-  }, [panel, lang])
+  }, [panel])
   return (
-    <aside id="drawer" ref={drawer} inert={!panel} data-expanded={expanded}>
+    <aside
+      id="drawer"
+      ref={drawer}
+      inert={!panel}
+      aria-label={
+        panel === 'about' ? tr('About the atlas', 'Об атласе') : tr('Object details', 'Об объекте')
+      }
+      data-expanded={expanded}
+    >
       <div id="top">
         <Button
           id="url"
@@ -291,7 +347,7 @@ function Drawer({ state, journey }: Props) {
         />
         <Button id="close" symbol="close" label={tr('Close', 'Закрыть')} action={journey.close} />
       </div>
-      <article id="details" ref={article}>
+      <article id="details" ref={article} tabIndex={0} aria-labelledby={panel ? 'card-title' : undefined}>
         {panel === 'about' ? (
           <About lang={lang} />
         ) : (
@@ -336,7 +392,8 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   document.addEventListener(
     'pointermove',
     (e) => {
-      journey.move(e.clientX, e.clientY)
+      if (e.target === world) journey.move(e.clientX, e.clientY)
+      else journey.move(-1, -1)
       if (document.body.classList.contains('film')) {
         document.body.classList.add('active')
         clearTimeout(fade)
@@ -349,7 +406,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     'keydown',
     (e) => {
       if (document.getElementById('atlas-search') || e.isComposing || e.defaultPrevented) return
-      if (e.target === el('sheet-grip') && e.key === ' ') return
+      if (e.repeat && (e.key === 'Escape' || e.code === 'KeyC')) return
       if (
         !e.ctrlKey &&
         !e.metaKey &&
@@ -360,10 +417,14 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
         if (!e.repeat) el('search').click()
         return
       }
+      const target = e.target
       if (
-        e.target instanceof HTMLElement &&
-        e.target.closest('#orbit-clock') &&
-        (e.key === ' ' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End')
+        target instanceof HTMLElement &&
+        controlKey(e.key, {
+          button: !!target.closest('button'),
+          panel: !!target.closest('#drawer, #measure'),
+          clock: !!target.closest('#orbit-clock'),
+        })
       )
         return
       journey.keydown(e, e.target === seek)
@@ -380,6 +441,7 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   document.addEventListener('visibilitychange', visibility, { signal })
   window.addEventListener('hashchange', journey.deepLink, { signal })
   if (location.hash) void journey.deepLink()
+  let ready = false
   let progress = -1,
     barWidth = -1,
     distance = -1,
@@ -389,6 +451,10 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     const rulerHeight = innerWidth <= 680 ? document.getElementById('measure')?.offsetHeight : undefined
     const result = journey.draw(now, drawer.offsetWidth, innerHeight, innerWidth, rulerHeight)
     if (!result) return
+    if (!ready) {
+      ready = true
+      if (!location.hash) world.setAttribute('data-ready', '')
+    }
     if (result.state) update(result.state)
     const { p, hidden, value, lang, width } = result
     if (p !== progress) {
@@ -418,19 +484,54 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   }
 }
 
+// The drawer and ruler are non-modal. Keep the toolbar reachable and
+// restore the opener only if focus hasn't already moved somewhere else.
+function usePanelFocus({ panel, measuring, film }: Snapshot) {
+  const opener = useRef<HTMLElement | null>(null)
+  const previous = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const active = document.activeElement
+    const layer = film ? 'exit' : measuring ? 'measure' : panel ? 'drawer' : null
+    const last = previous.current
+    previous.current = layer
+    if (layer) {
+      if (last !== layer) {
+        let id = 'name'
+        if (film) id = 'cinema'
+        else if (measuring) id = 'ruler'
+        else if (panel === 'about') id = 'about'
+        else if (active?.matches('#search, #learn')) id = active.id
+        opener.current = document.getElementById(id)
+      }
+      const selector = film ? '#exit' : measuring ? '.measure-grip' : '#details'
+      document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
+    } else if (last) {
+      if (!active || active === document.body || active.closest('#' + last)) {
+        const target = opener.current
+        if (target?.closest('[hidden]')) document.getElementById('search')?.focus({ preventScroll: true })
+        else target?.focus({ preventScroll: true })
+      }
+      opener.current = null
+    }
+  }, [panel, measuring, film])
+}
+
 export function App({ journey }: { journey: Journey }) {
   const [state, setState] = useState(journey.snapshot)
+  const [searching, setSearching] = useState(false)
+  const search = () => setSearching(true)
   useLayoutEffect(() => connect(journey, setState), [journey])
   useLayoutEffect(() => {
     document.documentElement.lang = state.lang ? 'ru' : 'en'
     document.body.classList.toggle('open', !!state.panel)
     document.body.classList.toggle('film', state.film)
   }, [state.lang, state.panel, state.film])
+  usePanelFocus(state)
   return (
     <>
       <div id="ui">
-        <Header state={state} journey={journey} />
-        {state.measuring && <Ruler state={state} journey={journey} />}
+        <Header state={state} journey={journey} search={search} searching={searching} />
+        {state.measuring && <Ruler state={state} journey={journey} search={search} />}
         <Timeline state={state} journey={journey} />
       </div>
       <button
@@ -442,6 +543,7 @@ export function App({ journey }: { journey: Journey }) {
         <Icon name="close" />
       </button>
       <Drawer state={state} journey={journey} />
+      {searching && <Search state={state} journey={journey} close={() => setSearching(false)} />}
     </>
   )
 }

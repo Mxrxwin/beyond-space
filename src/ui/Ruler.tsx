@@ -63,7 +63,10 @@ type Drag = {
 }
 function place(panel: HTMLElement, x: number, y: number) {
   const left = clamp(x, 10, Math.max(10, innerWidth - panel.offsetWidth - 10))
-  const top = clamp(y, 10, Math.max(10, innerHeight - panel.offsetHeight - 10))
+  const header = document.querySelector('header')!.getBoundingClientRect()
+  const player = document.getElementById('player')!.getBoundingClientRect()
+  const min = header.bottom + 10
+  const top = clamp(y, min, Math.max(min, (player.top || innerHeight) - panel.offsetHeight - 10))
   panel.style.setProperty('--left', left + 'px')
   panel.style.setProperty('--top', top + 'px')
 }
@@ -72,7 +75,13 @@ function useRulerPanel(selection: string) {
   const drag = useRef<Drag | null>(null)
   const skipClick = useRef(false)
   const [collapsed, setCollapsed] = useState(false)
-  useLayoutEffect(() => setCollapsed(false), [selection])
+  useLayoutEffect(() => {
+    setCollapsed(false)
+    const node = panel.current!
+    node.scrollTop = 0
+    if (document.activeElement === document.body)
+      node.querySelector<HTMLElement>('.measure-grip')?.focus({ preventScroll: true })
+  }, [selection])
   useLayoutEffect(() => {
     const node = panel.current!
     function keepVisible() {
@@ -138,7 +147,15 @@ function useRulerPanel(selection: string) {
   return { panel, collapsed, handle }
 }
 
-export function Ruler({ state, journey }: { state: Snapshot; journey: Journey }) {
+export function Ruler({
+  state,
+  journey,
+  search,
+}: {
+  state: Snapshot
+  journey: Journey
+  search: () => void
+}) {
   const { lang, db, measure, framed } = state
   const { panel, collapsed, handle } = useRulerPanel(measure.join('/'))
   const [a, b] = measure.map((id) => db[id])
@@ -166,7 +183,11 @@ export function Ruler({ state, journey }: { state: Snapshot; journey: Journey })
           {...handle}
           aria-expanded={!collapsed}
           aria-controls="measure-body"
-          title={tr('Drag to move · Click to fold', 'Перетащи для перемещения · Нажми, чтобы свернуть')}
+          title={
+            collapsed
+              ? tr('Expand ruler', 'Развернуть линейку')
+              : tr('Drag to move · Click to fold', 'Перетащи для перемещения · Нажми, чтобы свернуть')
+          }
         >
           <i aria-hidden="true" />
           <span>{heading}</span>
@@ -181,6 +202,14 @@ export function Ruler({ state, journey }: { state: Snapshot; journey: Journey })
       </div>
       <div id="measure-body" inert={collapsed}>
         <div className="measure-inner">
+          {!b && (
+            <button className="measure-search" onClick={search} aria-haspopup="dialog">
+              <Icon name="search" />
+              {a
+                ? tr('Find second object', 'Найти второй объект')
+                : tr('Find first object', 'Найти первый объект')}
+            </button>
+          )}
           {!a && (
             <div className="measure-pairs">
               {pairs.map((id) => (

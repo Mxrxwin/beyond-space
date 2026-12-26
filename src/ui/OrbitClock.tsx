@@ -188,6 +188,13 @@ export function OrbitClock({ state, journey }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const expand = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLButtonElement | null>(null)
+  function show(from: EventTarget | null) {
+    opener.current =
+      from instanceof Node && expand.current?.contains(from) ? expand.current : trigger.current
+    setOpen(true)
+  }
   const hold = useRef<number | undefined>(undefined)
   const held = useRef(false)
   const tr = (en: string, ru: string) => (lang ? ru : en)
@@ -198,7 +205,7 @@ export function OrbitClock({ state, journey }: Props) {
   const tip = action + tr(' · Right-click for speed', ' · ПКМ для выбора скорости')
   function close() {
     setOpen(false)
-    trigger.current?.focus({ preventScroll: true })
+    opener.current?.focus({ preventScroll: true })
   }
   function cancelHold() {
     window.clearTimeout(hold.current)
@@ -230,19 +237,19 @@ export function OrbitClock({ state, journey }: Props) {
         if (open && e.key === 'Escape') {
           e.preventDefault()
           e.stopPropagation()
-          close()
+          if (!e.repeat) close()
         } else if (
           !open &&
           (e.key === 'ArrowDown' || (e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu')
         ) {
           e.preventDefault()
-          setOpen(true)
+          show(e.target)
         }
       }}
       onContextMenu={(e) => {
         e.preventDefault()
         if (hold.current !== undefined) held.current = true
-        setOpen(true)
+        show(e.target)
       }}
     >
       <button
@@ -259,7 +266,7 @@ export function OrbitClock({ state, journey }: Props) {
           cancelHold()
           hold.current = window.setTimeout(() => {
             held.current = true
-            setOpen(true)
+            show(e.target)
           }, 450)
         }}
         onPointerUp={cancelHold}
@@ -276,10 +283,11 @@ export function OrbitClock({ state, journey }: Props) {
       </button>
       <button
         id="orbit-expand"
+        ref={expand}
         type="button"
         {...popup}
         aria-label={tr('Choose orbital speed', 'Выбрать скорость движения')}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? close() : show(expand.current))}
       >
         <Icon name="chevron" />
       </button>

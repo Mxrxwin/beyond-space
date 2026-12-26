@@ -362,7 +362,7 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
           ? tr('Planetary system', 'Планетная система')
           : (o.morph ? morphologies[o.morph] : types[o.type])[l]}
       </div>
-      <h1>{name}</h1>
+      <h1 id="card-title">{name}</h1>
       {o.planetarySystem && (
         <button data-object={o.planetarySystem} onClick={() => visit(o.planetarySystem!)}>
           {tr('Explore orbits', 'Открыть орбиты')} · {db[o.planetarySystem].children!.length}

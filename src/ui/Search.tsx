@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import type { Journey, Snapshot } from '../atlas/journey.js'
 import type { Survey } from '../atlas/survey.js'
 import { createSearch, designation } from '../atlas/search.js'
@@ -8,32 +7,7 @@ import { Icon } from './Icon.js'
 
 type Props = { state: Snapshot; journey: Journey }
 
-export function Search({ state, journey }: Props) {
-  const [open, setOpen] = useState(false)
-  const label = state.lang ? 'Поиск объектов' : 'Search objects'
-  return (
-    <>
-      <button
-        id="search"
-        type="button"
-        aria-label={label}
-        data-tip={label + ' · /'}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="search" />
-      </button>
-      {open &&
-        createPortal(
-          <SearchDialog state={state} journey={journey} close={() => setOpen(false)} />,
-          document.body,
-        )}
-    </>
-  )
-}
-
-function SearchDialog({ state, journey, close }: Props & { close: () => void }) {
+export function Search({ state, journey, close }: Props & { close: () => void }) {
   const { db, lang, hyp, measuring, measure } = state
   const tr = (en: string, ru: string) => (lang ? ru : en)
   const [text, setText] = useState('')
@@ -54,7 +28,17 @@ function SearchDialog({ state, journey, close }: Props & { close: () => void }) 
 
   useLayoutEffect(() => {
     const node = dialog.current!
+    const previous = document.activeElement
+    // The software keyboard can shrink only the visual viewport.
+    const viewport = window.visualViewport
+    function fit() {
+      if (!viewport) return
+      const margin = Number.parseFloat(window.getComputedStyle(node).marginTop)
+      node.style.setProperty('--available', Math.max(120, viewport.height - margin - 12) + 'px')
+    }
     node.showModal()
+    fit()
+    viewport?.addEventListener('resize', fit)
     input.current?.focus()
     let active = true
     journey.loadSurvey().then((value) => {
@@ -62,7 +46,13 @@ function SearchDialog({ state, journey, close }: Props & { close: () => void }) 
     })
     return () => {
       active = false
+      viewport?.removeEventListener('resize', fit)
       node.close()
+      if (previous instanceof HTMLElement && previous.isConnected && previous !== document.body) {
+        previous.focus({ preventScroll: true })
+      } else {
+        document.getElementById('search')?.focus({ preventScroll: true })
+      }
     }
   }, [journey])
   useLayoutEffect(() => {
@@ -94,7 +84,7 @@ function SearchDialog({ state, journey, close }: Props & { close: () => void }) 
         if (e.nativeEvent.isComposing) return
         if (e.key === 'Escape') {
           e.preventDefault()
-          close()
+          if (!e.repeat) close()
         }
       }}
     >
@@ -115,7 +105,7 @@ function SearchDialog({ state, journey, close }: Props & { close: () => void }) 
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="search"
-            placeholder={tr('Name, M number or HIP…', 'Название, номер M или HIP…')}
+            placeholder={tr('Name, M31 or HIP…', 'Название, M31 или HIP…')}
             value={text}
             onChange={(e) => {
               setText(e.target.value)

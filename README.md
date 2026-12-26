@@ -13,6 +13,14 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Interface in 0.15
+
+The first view fades in without blocking input. Scroll down or swipe up to zoom out. The hint follows the input device and disappears when you leave Earth or open a panel. Reduced motion disables the entrance and panel animations.
+
+Open the ruler and choose **Find first object**, then **Find second object**. Try Earth and Sirius. You can also use the map, the toolbar search or the two presets. The desktop ruler stays between the toolbar and playback controls when dragged. On short screens its heading remains accessible while the readings scroll.
+
+Use Tab to reach controls and Space to activate a focused button. Arrow keys scroll the focused details panel without changing the map. Escape closes the current layer and returns focus to its opener. About lists the shortcuts and explains the model in both languages.
+
 ## Flight and depth in 0.14
 
 The camera passes through the same eleven scale stops with continuous zoom speed. Pinch zoom uses the inverse of that curve. Long flights spend more time crossing the gap at a wide field of view, then decelerate into the close-up. A new selection starts from the displayed scene, including when you interrupt a flight.
@@ -107,7 +115,7 @@ The atlas also adds 99 Messier entries. Open the Virgo Cluster to explore its se
 
 ## Controls
 
-- Scroll or scrub the timeline to change scale. Space toggles the 105-second journey.
+- Scroll or scrub the timeline to change scale. On the map, Space toggles the 105-second journey.
 - Click an object or its label to visit. In a close-up, wheel out to reveal moons. The lower left title opens the current information panel. Click the Galilean moons entry on Jupiter to fit the system.
 - Backspace or Delete returns one level. Home restores the main journey. Esc dismisses the active overlay. C toggles cinema mode.
 - Select the ruler, then two catalogue objects. The measurement uses their 3D positions. The orbit icon toggles the hypothetical Oort Cloud. Sound starts muted.
