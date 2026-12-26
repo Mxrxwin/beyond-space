@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 15</div>
+      <div className="eyebrow">Beyond Space · 15.1</div>
       <h1 id="card-title">BEYOND°</h1>
       <p>
         {tr(

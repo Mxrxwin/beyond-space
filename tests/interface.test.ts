@@ -32,6 +32,9 @@ function setup(reduce = false, hit: (x: number, y: number) => string | undefined
 test('flight frames update the map without repeatedly rebuilding the React drawer', () => {
   const { journey, tick, frames } = setup()
   assert.equal(tick().state?.id, 'earth')
+  journey.seek(0.68)
+  for (let i = 0; i < 60; i++) tick()
+  frames.length = 0
   journey.visit('sgr')
   assert.equal(tick().state?.panel, 'sgr')
   for (let i = 0; i < 60; i++) assert.equal(tick().state, null)
@@ -542,5 +545,48 @@ test('the ruler offers a localized search action for each missing endpoint only'
   assert.match(markup(), /Земля ↔ Луна/)
   journey.tool(true)
   assert.match(markup(), /Найти первый объект/)
+  journey.dispose()
+})
+
+test('remote searches fade between close-ups without a wide detour or a blank middle pan', () => {
+  const { journey, tick, frames } = setup()
+  journey.toggleOrbits()
+  tick()
+  const db = journey.snapshot().db
+  journey.visit('sgr')
+  for (let i = 0; i < 32; i++) tick()
+  assert.equal(frames.at(-1)!.focus, 'sgr')
+  assert.equal(frames.at(-1)!.opacity, 1)
+  assert.ok(frames.some((f) => f.opacity! < 0.02))
+  assert.equal(new Set(frames.map((f) => f.span)).size, 2)
+  for (const frame of frames) assert.ok(frame.origin === db.earth.pos || frame.origin === db.sgr.pos)
+  journey.back()
+  for (let i = 0; i < 7; i++) tick()
+  const last = frames.at(-1)!
+  journey.visit('sirius')
+  tick()
+  assert.deepEqual(frames.at(-1)!.origin, last.origin)
+  assert.equal(frames.at(-1)!.opacity, last.opacity)
+  journey.dispose()
+})
+
+test('opening the drawer keeps the projected target on a straight path to its final position', () => {
+  const { journey, tick, frames } = setup()
+  journey.toggleOrbits()
+  journey.seek(0.53)
+  for (let i = 0; i < 60; i++) tick()
+  const star = journey.snapshot().db.sirius
+  frames.length = 0
+  journey.visit('sirius')
+  for (let i = 0; i < 60; i++) tick()
+  let last = Infinity
+  for (const f of frames) {
+    const [x, y] = project(star.pos, f.origin, 900 / f.span, (1440 - f.shift) / 2, 900 * 0.477)
+    const delta = Math.hypot(x - 504, y - 900 * 0.477)
+    assert.ok(delta <= last + 0.0001)
+    assert.equal(f.opacity, 1)
+    last = delta
+  }
+  assert.equal(last, 0)
   journey.dispose()
 })

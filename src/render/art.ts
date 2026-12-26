@@ -80,6 +80,59 @@ export function stardust(g: CanvasRenderingContext2D, w: number, h: number) {
   }
   g.globalAlpha = 1
 }
+// Cache positions, never enlarged pixels. Dust stays fine even inside
+// the cloud, and follows exactly the same path when zooming back in.
+type Reservoir = 'oort' | 'kuiper'
+const particles = new Map<Reservoir, Float32Array>()
+function reservoir(id: Reservoir) {
+  const cached = particles.get(id)
+  if (cached) return cached
+  const rng = random(241 + id.charCodeAt(0))
+  const belt = id === 'kuiper'
+  const points = new Float32Array(2 * 16000)
+  for (let i = 0; i < points.length; i += 2) {
+    const angle = rng() * Math.PI * 2
+    const radius = belt ? 0.6 + 0.4 * rng() : 0.05 + 0.95 * rng()
+    const z = belt ? 0 : rng() * 2 - 1
+    const r = radius * Math.sqrt(1 - z * z)
+    points[i] = r * Math.cos(angle)
+    points[i + 1] = r * Math.sin(angle) * (belt ? 0.73 : 1) + (rng() + rng() + rng() - 1.5) * 0.012
+  }
+  particles.set(id, points)
+  return points
+}
+
+export function drawReservoir(
+  g: CanvasRenderingContext2D,
+  id: Reservoir,
+  x: number,
+  y: number,
+  radius: number,
+  width: number,
+  height: number,
+) {
+  const points = reservoir(id)
+  const size = Math.max(0.42, Math.min(1, Math.sqrt(radius / 560)))
+  // Small paths bound tessellation work. Cull individual grains before
+  // adding them, particularly when just a sliver of the belt is visible.
+  for (let i = 0; i < points.length; i += 512) {
+    const bright = i % 4096 === 0
+    const grain = size * (bright ? 0.92 : 0.58)
+    g.fillStyle = bright ? '#ffe9ce9c' : '#c4daff65'
+    g.beginPath()
+    let visible = false
+    for (let j = i; j < Math.min(points.length, i + 512); j += 2) {
+      const px = x + points[j] * radius
+      const py = y + points[j + 1] * radius
+      if (px < -1 || py < -1 || px > width + 1 || py > height + 1) continue
+      g.moveTo(px + grain, py)
+      g.arc(px, py, grain, 0, Math.PI * 2)
+      visible = true
+    }
+    if (visible) g.fill()
+  }
+}
+
 const sprites = new Map<string, HTMLCanvasElement>()
 export function field(id: string) {
   if (sprites.has(id)) return sprites.get(id)!
@@ -106,20 +159,6 @@ export function field(id: string) {
           g.fillRect(x + (u - x) * t + b, y + (v - y) * t + warp * s + normal() * 11, 1.3, 1.3)
         }
       }
-    }
-  } else if (id === 'oort' || id === 'kuiper') {
-    for (let i = 0; i < 25000; i++) {
-      const a = rng() * Math.PI * 2,
-        r = 600 * (id === 'kuiper' ? 0.6 + 0.4 * rng() : 0.05 + 0.95 * rng()),
-        z = id === 'kuiper' ? 0 : rng() * 2 - 1
-      const f = Math.sqrt(1 - z * z)
-      g.fillStyle = i % 7 ? '#becde438' : '#ffe7ca75'
-      g.fillRect(
-        r * Math.cos(a) * f,
-        r * Math.sin(a) * f * (id === 'kuiper' ? 0.73 : 1) + normal() * 7,
-        1.1,
-        1.1,
-      )
     }
   } else {
     const spiral = ['milky', 'andromeda', 'whirlpool', 'triangulum', 'bode'].includes(id)

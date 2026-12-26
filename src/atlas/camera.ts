@@ -110,28 +110,24 @@ export function fadeIn(start: number, end: number, value: number) {
   return t * t * (3 - 2 * t)
 }
 
-function flightPeak(from: Scene, to: Scene, separation: number) {
-  // Leave more room for sideways motion when many decades of zoom
-  // compress the crossing into a few frames.
-  const widest = Math.max(from.span, to.span, 2 * separation)
-  const decades = Math.log10(widest / from.span) + Math.log10(widest / to.span)
-  const crossing = separation * (2 + 0.18 * Math.max(0, decades - 4))
-  return Math.max(widest, Math.min(stops[stops.length - 1][1], crossing))
+// A search can jump between close-ups separated by billions of screen
+// widths. Only dissolve if the projected gap cannot fit either view.
+export function distantJump(from: Scene, to: Scene, aspect: number) {
+  const [x, y] = project(to.origin, from.origin, 1 / Math.max(from.span, to.span), 0, 0)
+  return Math.abs(x) > Math.max(1, aspect) || Math.abs(y) > 1
 }
 
-// Measure zoom in log space. A short hop between moons should take less
-// time than crossing the Galaxy, even when the two targets are equally large.
 export function flightDuration(from: Scene, to: Scene) {
-  const separation = distance(from.origin, to.origin)
-  const peak = flightPeak(from, to, separation)
-  const zoom = Math.log(peak / from.span) + Math.log(peak / to.span)
-  const crossing = clamp((2 * separation) / peak)
-  return Math.min(2.45, 0.5 + 0.19 * Math.sqrt(zoom) + 0.3 * crossing * clamp(zoom / 20))
+  const wide = Math.max(from.span, to.span)
+  const zoom = Math.log(wide / Math.min(from.span, to.span))
+  const pan = clamp(distance(from.origin, to.origin) / wide)
+  return Math.min(2.2, 0.46 + 0.21 * Math.sqrt(zoom) + 0.16 * pan)
 }
 
 // Integrate a smooth acceleration ramp, then cruise at a steady speed.
 // At departure and arrival both velocity and acceleration are zero.
-function flightEase(p: number) {
+export function flightEase(p: number) {
+  if (p <= 0 || p >= 1) return clamp(p)
   const ramp = 0.22
   const x = Math.min(p, 1 - p)
   const u = x / ramp
@@ -139,49 +135,30 @@ function flightEase(p: number) {
   return p < 0.5 ? eased : 1 - eased
 }
 
-// The geometric path crosses the gap in a narrow window around z=0.
-// Give that window a larger share of the duration on long trips. The
-// monotone time map is symmetric, so Back retraces the same path.
-function flightPhase(t: number, a: number, b: number) {
-  const length = a + b
-  if (length <= 4) return t
-  const weight = 0.2 * (length - 4)
-  const start = Math.tanh(a)
-  const budget = length + weight * (start + Math.tanh(b))
-  let lo = 0,
-    hi = 1
-  for (let i = 0; i < 44; i++) {
-    const u = (lo + hi) / 2
-    const cost = u * length + weight * (start + Math.tanh(u * length - a))
-    if (cost === t * budget) return u
-    if (cost < t * budget) lo = u
-    else hi = u
-  }
-  return (lo + hi) / 2
-}
-
+// Interpolate the target's offset in screen space. A linear world-space
+// pan would push the target out of frame as magnification increases.
+// Always evaluate from the wider end so Back traces the same line.
 export function flightScene(from: Scene, to: Scene, progress: number): Scene {
   if (progress <= 0) return from
   if (progress >= 1) return to
-  const elapsed = flightEase(progress)
-  const separation = distance(from.origin, to.origin)
-  if (!separation) return { origin: to.origin, span: from.span * (to.span / from.span) ** elapsed }
-
-  // A smooth crest replaces the two zoom ramps. Pan fastest at the widest
-  // view, easing out before close-up coordinates need full precision.
-  const peak = flightPeak(from, to, separation)
-  const a = Math.acosh(peak / from.span)
-  const b = Math.acosh(peak / to.span)
-  const t = flightPhase(elapsed, a, b)
-  const z = (a + b) * t - a
-  const span = peak / Math.cosh(z)
-  // Normalised tanh, evaluated from the nearer endpoint to avoid cancellation.
-  const forward = z <= 0
-  const start = forward ? from : to
-  const end = forward ? to : from
-  const u = forward ? t : 1 - t
-  const fraction = a + b === 0 ? u : (Math.sinh((a + b) * u) / Math.sinh(a + b)) * (span / end.span)
-  const origin = start.origin.map((v, i) => v + (end.origin[i] - v) * fraction) as Vec3
+  const inward = from.span >= to.span
+  const wide = inward ? from : to
+  const narrow = inward ? to : from
+  // Use the same rounded complement on the outward and return legs.
+  const left = inward ? 1 - progress : progress
+  const t = flightEase(1 - left)
+  const logScale = t * Math.log(narrow.span / wide.span)
+  const scale = Math.exp(logScale)
+  const span = clamp(wide.span * scale, narrow.span, wide.span)
+  // The remaining displacement in world units shrinks with the span.
+  // Work relative to the nearer endpoint to preserve close-up precision.
+  const remaining = (1 - t) * scale
+  const travelled = t - (1 - t) * Math.expm1(logScale)
+  const origin = wide.origin.map((v, i) =>
+    remaining < 0.5
+      ? narrow.origin[i] + (v - narrow.origin[i]) * remaining
+      : v + (narrow.origin[i] - v) * travelled,
+  ) as Vec3
   return { span, origin }
 }
 

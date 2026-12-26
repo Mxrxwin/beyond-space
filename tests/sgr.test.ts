@@ -19,12 +19,20 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
     widths: 0,
     ellipses: 0,
     max: 0,
-    images: [] as { image: HTMLCanvasElement; x: number; y: number; width: number; height: number }[],
+    images: [] as {
+      opacity: number
+      image: HTMLCanvasElement
+      x: number
+      y: number
+      width: number
+      height: number
+    }[],
     points: [] as Point[],
   }
   const noop = () => {}
   const brush = new Proxy(
     {
+      globalAlpha: 1,
       createLinearGradient: () => ({ addColorStop: noop }),
       createRadialGradient: () => ({ addColorStop: noop }),
       fillText: (s: string, x: number, y: number) => stats.labels.set(s, [x, y]),
@@ -44,7 +52,7 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
         stats.points.push([x, y])
       },
       drawImage(image: HTMLCanvasElement, x: number, y: number, width: number, height: number) {
-        stats.images.push({ image, x, y, width, height })
+        stats.images.push({ opacity: brush.globalAlpha, image, x, y, width, height })
       },
     },
     { get: (o, k) => Reflect.get(o, k) ?? noop },
@@ -377,4 +385,47 @@ test('the final view repaints while the background image loads and rests after t
   assert.equal(stats.clears, 3)
   assert.equal(stats.images.at(-1)?.image, images.get('cmb'))
   images.clear()
+})
+
+test('the Milky Way fades in continuously over the HIP field and fades back along the same curve', () => {
+  const { view, stats } = instrument()
+  const frame = wideMap()
+  function light(ly: number) {
+    frame.span = ly * LY
+    stats.images.length = 0
+    view.paint(frame)
+    const size = (db.milky.d * 900) / frame.span
+    return stats.images.find((im) => Math.abs(im.width - size) < 0.01)?.opacity ?? 0
+  }
+  const levels = [19000, 20000, 20100, 25000, 35000, 50000, 65000, 90000, 110000, 120000, 130000]
+  const alpha = levels.map(light)
+  assert.equal(alpha[0], 0)
+  assert.ok(alpha[2] > 0 && alpha[2] < 0.001)
+  assert.ok(alpha[5] > 0.4 && alpha[5] < 0.7)
+  assert.equal(alpha.at(-1), 1)
+  for (let i = 1; i < levels.length; i++)
+    assert.ok(alpha[i] >= alpha[i - 1] && alpha[i] - alpha[i - 1] < 0.32)
+  light(150000)
+  assert.deepEqual([...levels].reverse().map(light), alpha.reverse())
+})
+
+test('the Oort cloud and Kuiper belt never stretch a raster over the viewport', () => {
+  const { view, stats } = instrument(null, 2048, 1044)
+  const frame = wideMap()
+  for (const au of [23700, 200000, 40, 100]) {
+    stats.images.length = 0
+    frame.span = au * AU
+    view.paint(frame)
+    assert.ok(stats.images.every((im) => im.width < 1044))
+  }
+})
+
+test('the still Oort field is reused until the hypothesis setting changes', () => {
+  const { view, stats } = instrument()
+  const frame = { ...wideMap(), span: 23700 * AU, p: 0.393 }
+  view.paint(frame)
+  view.paint({ ...frame, time: 1, origin: [0.1 * AU, 0, 0] })
+  assert.equal(stats.clears, 1)
+  view.paint({ ...frame, hyp: false })
+  assert.equal(stats.clears, 2)
 })

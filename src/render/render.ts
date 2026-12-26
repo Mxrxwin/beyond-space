@@ -2,7 +2,7 @@ import { drawRuler } from './ruler.js'
 import { solarDetail } from './systems.js'
 import type { Body, Catalog, Vec3, Point, PaintState, Language } from '../atlas/types.js'
 import type { Survey } from '../atlas/survey.js'
-import { background, stardust, field, glow, singularity, deepField } from './art.js'
+import { background, stardust, drawReservoir, field, glow, singularity, deepField } from './art.js'
 import { createEffects } from './effects.js'
 import { lensExtent } from './optics.js'
 import { AU, LY } from '../atlas/orbits.js'
@@ -209,7 +209,10 @@ export function renderer(db: Catalog) {
   }
   function body(o: Body, x: number, y: number, r: number, time: number) {
     const half = o.type === 'star' ? r * 1.55 : r
-    if (r >= 32 && ['star', 'galaxy', 'nebula', 'quasar', 'black'].includes(o.type)) {
+    if (
+      o.id === 'milky' ||
+      (r >= 32 && ['star', 'galaxy', 'nebula', 'quasar', 'black'].includes(o.type))
+    ) {
       const frame = effects(o, 2 * half * dpr, time)
       if (frame) {
         g.drawImage(frame, x - half, y - half, 2 * half, 2 * half)
@@ -265,6 +268,7 @@ export function renderer(db: Catalog) {
   }
   function paint({
     span,
+    opacity = 1,
     origin,
     lang,
     focus,
@@ -282,10 +286,13 @@ export function renderer(db: Catalog) {
     const scale = h / span,
       cx = (w - shift) / 2,
       cy = h * 0.477 + verticalOffset
+    // A remote jump can fade a retained map without invalidating its pixels.
+    if (world.style.opacity !== String(opacity)) world.style.opacity = String(opacity)
     const nextHover = hit(...mouse)
     // Keep the existing canvas AND its hit regions. Compare against the last
     // painted centre, so even subpixel camera movement eventually repaints.
-    const wide = span >= 7 * LY && !measure.active && !measure.length
+    const outerSolar = span >= 380 * AU && (!focus || focus === 'oort')
+    const wide = (outerSolar || span >= 7 * LY) && !measure.active && !measure.length
     if (
       wide &&
       still &&
@@ -345,13 +352,19 @@ export function renderer(db: Catalog) {
     const target = focus ? db[focus] : undefined
     const group = target?.type === 'group'
     const end = focus ? 0 : fadeIn(0.94, 0.996, p)
-    function cloud(id: string, r: number, opacity: number) {
+    function cloud(id: 'oort' | 'kuiper' | 'web', r: number, opacity: number) {
       if (r < 4 || r > h * 7 || opacity <= 0) return
       const [x, y] = pos(db[id].pos)
       if (x + r < 0 || y + r < 0 || x - r > w || y - r > h) return
       g.globalAlpha = opacity * fadeIn(4, 26, r) * (1 - fadeIn(4 * h, 7 * h, r))
-      const frame = id === 'web' ? effects(db.web, 2 * r * dpr, time) : null
-      g.drawImage(frame || field(id), x - r, y - r, 2 * r, 2 * r)
+      if (id === 'web') {
+        const frame = effects(db.web, 2 * r * dpr, time)
+        g.drawImage(frame || field(id), x - r, y - r, 2 * r, 2 * r)
+      } else {
+        // At overview scale reduce particle brightness with projected area.
+        g.globalAlpha *= Math.min(1, (r / 108) ** 2)
+        drawReservoir(g, id, x, y, r, w, h)
+      }
       g.globalAlpha = 1
     }
     if (!target || group || target.type === 'shell') {
@@ -533,6 +546,11 @@ export function renderer(db: Catalog) {
       let r = diam / 2
       const bound = o.id === 'saturn' ? r * ringExtent : r
       if (r > h * 2.5 || x + bound < 0 || y + bound < 0 || x - bound > w || y - bound > h) continue
+      // At the old culling boundary a galaxy fills five screen heights.
+      // Build up its unresolved light gradually as individual HIP stars
+      // recede. The same log-scale envelope applies in both directions.
+      const light = o.type === 'galaxy' ? fadeIn(0, Math.log(6), Math.log((2.5 * h) / r)) : 1
+      if (light === 0) continue
       const primary =
         o.id === focus ||
         measure.includes(o.id) ||
@@ -555,10 +573,12 @@ export function renderer(db: Catalog) {
       else if (detail > 0) {
         if (o.type !== 'galaxy' && o.type !== 'nebula' && o.type !== 'cluster') live = true
         g.globalAlpha =
-          (1 - end) * detail * (o.id === focus && o.type === 'cluster' && o.children ? 0.21 : 1)
+          (1 - end) * light * detail * (o.id === focus && o.type === 'cluster' && o.children ? 0.21 : 1)
         body(o, x, y, r, time)
       }
       g.globalAlpha = 1 - end
+      // A barely visible, oversized disc must not intercept the whole map.
+      if (light < 0.4) continue
       hits.unshift({ x, y, id: o.id, r: Math.max(9, r) })
       if (
         !film &&

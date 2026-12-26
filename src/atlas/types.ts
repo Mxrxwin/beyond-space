@@ -74,6 +74,7 @@ export interface Body {
 export type Catalog = Record<string, Body>
 export type Measurement = string[] & { active?: boolean }
 export interface PaintState extends Scene {
+  opacity?: number
   lang: Language
   focus: string | null
   hyp: boolean

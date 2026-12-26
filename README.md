@@ -13,6 +13,12 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Direct zoom and sky transitions in 0.15.1
+
+Select a visible object such as Sirius from the stellar neighbourhood. Its projected position moves straight into the available view as the camera zooms. The field of view stays between the two endpoint scales. For widely separated close-ups, the old view fades into the star field and the destination fades in over a total of 0.74 seconds.
+
+The Kuiper Belt and Oort Cloud use seeded particles with screen-space radii below one CSS pixel. Zoom through the Oort Cloud around the 2,000 AU scale bar to see the finer points. Farther out, the Milky Way gradually emerges as the vertical span grows from 20,000 to 120,000 light years. Reversing the zoom follows the same brightness curve.
+
 ## Interface in 0.15
 
 The first view fades in without blocking input. Scroll down or swipe up to zoom out. The hint follows the input device and disappears when you leave Earth or open a panel. Reduced motion disables the entrance and panel animations.
@@ -23,7 +29,7 @@ Use Tab to reach controls and Space to activate a focused button. Arrow keys scr
 
 ## Flight and depth in 0.14
 
-The camera passes through the same eleven scale stops with continuous zoom speed. Pinch zoom uses the inverse of that curve. Long flights spend more time crossing the gap at a wide field of view, then decelerate into the close-up. A new selection starts from the displayed scene, including when you interrupt a flight.
+The camera passes through the same eleven scale stops with continuous zoom speed. Pinch zoom uses the inverse of that curve. A new selection starts from the displayed scene, including when you interrupt a flight.
 
 Two decorative star layers move independently behind the catalogue. They have no hit targets and do not affect distances, orbits or ruler endpoints. Point markers blend into detailed surfaces between 10 and 16 screen pixels. Reduced motion keeps the background fixed and skips flights.
 
@@ -97,7 +103,7 @@ The renderer builds procedural maps on demand and retains four in its map cache.
 
 Open `#milky` and click the marker at the centre to visit Sagittarius A*. The renderer skips orbits whose projected bounds fall outside the viewport. Without WebGL, black holes and quasars reuse two disk textures while a moving highlight follows the flow.
 
-Flights vary from 0.5 to 2.45 seconds with distance and scale. Selecting another destination mid-flight starts from the current view. The decorative sky shifts slightly behind the catalogue. Reduced motion disables flights and background movement.
+Direct flights vary from 0.46 to 2.2 seconds with distance and scale. Selecting another destination mid-flight starts from the current view. The decorative sky shifts slightly behind the catalogue. Reduced motion disables flights and background movement.
 
 To check a build in a browser, try both the local server and the standalone HTML. Visit `#sgr` directly and from the Milky Way, zoom, close the drawer and return with Backspace or Delete. Repeat the visit and press Home during the flight. Check `#m87star`, `#ton` and the Galilean moons as well. Node tests simulate canvas and WebGL calls and cannot measure browser frame times.
 

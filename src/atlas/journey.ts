@@ -7,6 +7,8 @@ import {
   focusSpan,
   pairScene,
   clamp,
+  distantJump,
+  flightEase,
   flightDuration,
   flightScene,
 } from './camera.js'
@@ -61,7 +63,13 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       anchor?: string
       elapsed: number
       duration?: number
+      distant?: boolean
+      shift: number
+      offset: number
+      opacity: number
+      panel?: boolean
     } | null = null,
+    opacity = 1,
     shift = 0,
     verticalOffset = 0,
     sheetFraction = 0,
@@ -151,7 +159,16 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     const anchor = scene.origin === db[previousTarget].pos ? previousTarget : undefined
     flight = reduce
       ? null
-      : { from: scene, source: renderedFocus, sourceProgress: renderedProgress, elapsed: 0, anchor }
+      : {
+          from: scene,
+          source: renderedFocus,
+          sourceProgress: renderedProgress,
+          elapsed: 0,
+          anchor,
+          shift,
+          offset: verticalOffset,
+          opacity,
+        }
   }
   function play(on: boolean) {
     if (on) {
@@ -511,22 +528,43 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     // Fit the globe on narrow screens. The rendered span also drives the
     // scale bar and hit testing. Pair framing already accounts for width.
     const available = height * 0.65
-    const area = available + ((bottom - top) * 1.15 - available) * sheetFraction
+    // A flight already interpolates its full span. Use the final sheet
+    // size there so a second easing curve cannot reverse the last frames.
+    const sheetMix = flight ? openFraction : sheetFraction
+    const area = available + ((bottom - top) * 1.15 - available) * sheetMix
     const viewport = compact ? Math.min(width * 1.18, area) : height
     const destination = framed
       ? pairScene(db[measure[0]], db[measure[1]], width - side, height, pairHeight)
       : { span: span * (height / Math.max(1, viewport)), origin }
     renderedFocus = framed || focus === 'cmb' ? null : focus
     renderedProgress = framed ? 0 : focus === 'cmb' ? 1 : p
+    opacity = 1
     if (flight) {
       const from = flight.anchor ? { span: flight.from.span, origin: db[flight.anchor].pos } : flight.from
-      flight.duration ??= flightDuration(from, destination)
+      flight.distant ??= distantJump(from, destination, width / height)
+      flight.duration ??= flight.distant ? 0.74 : flightDuration(from, destination)
       const progress = flight.elapsed / flight.duration
-      scene = flightScene(from, destination, progress)
+      const t = flightEase(progress)
+      // Match the drawer offset to the pan so a point left of centre
+      // never moves away first when the card opens on the right.
+      flight.panel ??= !!panel
+      if (flight.panel === !!panel) {
+        shift = flight.shift + (on - flight.shift) * t
+        verticalOffset = flight.offset + (offset - flight.offset) * t
+      }
+      if (flight.distant) {
+        // Keep both close-ups at their native scales. The sky stays
+        // visible across the cut and no empty space has to be traversed.
+        const leaving = progress < 0.5
+        scene = leaving ? from : destination
+        opacity = flightEase(Math.abs(2 * progress - 1)) * (leaving ? flight.opacity : 1)
+      } else {
+        scene = flightScene(from, destination, progress)
+        opacity = flight.opacity + (1 - flight.opacity) * t
+      }
       if (progress >= 1) flight = null
       else {
-        // Keep the departure view through the first half of the pan. This
-        // lets a departing planet or black hole shrink instead of vanishing.
+        // Keep the departure object's rendering rules while it is nearer.
         const timelineLimit = Math.max(
           flight.source ? 0 : flight.sourceProgress,
           renderedFocus ? 0 : renderedProgress,
@@ -549,6 +587,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     } else scene = destination
     view.paint({
       ...scene,
+      opacity,
       lang,
       focus: renderedFocus,
       hyp,
