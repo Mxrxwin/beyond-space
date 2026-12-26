@@ -84,3 +84,19 @@ test('cluster members fit beside the drawer at desktop resolutions', () => {
     }
   }
 })
+
+test('the HIP grid resets between projections and resizes without dropping the brightest markers', () => {
+  const collect = (w: number, h: number) => {
+    const hits: number[] = []
+    survey.visible(730 * LY, [0, 0, 0], w, h, w / 2, h / 2, (s) => hits.push(s.hip))
+    return hits
+  }
+  const mobile = collect(390, 844),
+    desktop = collect(1920, 1080)
+  assert.ok(mobile.length > 100 && desktop.length > mobile.length)
+  for (let i = 0; i < 4; i++) {
+    assert.deepEqual(collect(390, 844), mobile)
+    assert.deepEqual(collect(1920, 1080), desktop)
+  }
+  assert.deepEqual(collect(0, 0), [])
+})

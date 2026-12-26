@@ -159,5 +159,17 @@ test('software rendering updates sunlight without replacing a moving planet’s 
   assert.equal(frames.length, 2)
   draw('mars', 96, 0, [0, 0, -1])
   assert.equal(frames[2].length, 96 * 96 * 4)
+  // The uniform test texture makes the exact pre-interpolation response
+  // easy to evaluate, including lighting close to the terminator.
+  draw('mars', 96, 0, [1, 0, 0])
+  for (let i = 0; i < 96; i++) {
+    const x = (2 * i + 1) / 96 - 1,
+      y = 1 - 97 / 96
+    const z = Math.sqrt(1 - x * x - y * y)
+    const diffuse = 0.055 + Math.pow(Math.max(0, x), 0.56) * 1.08
+    const haze = Math.pow(1 - z, 3) * Math.max(0.05, Math.min(1, x + 0.42)) + 0.04 * Math.max(0, x)
+    const expected = Math.min(255, Math.round(160 * diffuse + haze * 0.46 * 300))
+    assert.ok(Math.abs(frames[3][4 * (48 * 96 + i)] - expected) <= 1)
+  }
   images.clear()
 })

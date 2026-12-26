@@ -236,6 +236,19 @@ export function createSphere(): DrawSphere {
     return { canvas, extent }
   }
 }
+// Interpolate diffuse lighting instead of evaluating a fractional power for
+// every moving pixel. Keep the exact curve near the terminator and outside
+// the unit interval, where interpolation would be least accurate.
+const steps = 4096
+let diffuse: Float32Array | undefined
+function daylight(f: number) {
+  if (f <= 0) return 0
+  if (f < 0.01 || f >= 1) return Math.pow(f, 0.56)
+  diffuse ??= Float32Array.from({ length: steps + 1 }, (_, i) => Math.pow(i / steps, 0.56))
+  const t = f * steps,
+    i = Math.floor(t)
+  return diffuse[i] + (t - i) * (diffuse[i + 1] - diffuse[i])
+}
 // Software path for browsers with GPU acceleration disabled.
 function software(): DrawSphere {
   const source = createMaps()
@@ -295,21 +308,22 @@ function software(): DrawSphere {
             coords[k + 1] =
               Math.floor((0.5 - Math.asin(y * cs + x * sn) / Math.PI) * im.height) * im.width
           }
-          coords[k + 2] = (earth ? 0.029 : 0.055) + Math.pow(Math.max(0, f), 0.56) * (earth ? 1.19 : 1.08)
+          coords[k + 2] = (earth ? 0.029 : 0.055) + daylight(f) * (earth ? 1.19 : 1.08)
           coords[k + 3] = Math.max(0, Math.min(1, -f * 5))
-          coords[k + 4] =
-            Math.pow(1 - z, 3) * Math.max(0.05, Math.min(1, f + 0.42)) + 0.04 * Math.max(0, f)
+          const rim = 1 - z
+          coords[k + 4] = rim * rim * rim * Math.max(0.05, Math.min(1, f + 0.42)) + 0.04 * Math.max(0, f)
         }
     }
     for (let k = 0, j = 0; k < coords.length; k += 5, j += 4) {
       if (!coords[k]) continue
-      const u = (coords[k] + rotation) % 1,
+      const turns = coords[k] + rotation,
+        u = turns - Math.floor(turns),
         idx = 4 * (coords[k + 1] + Math.floor(u * im.width))
+      const cloudU = u + 0.017 + rotation * 0.09
       const cloudiness = earth
         ? Math.min(
             1,
-            cloud![4 * (coords[k + 1] + Math.floor(((u + 0.017 + rotation * 0.09) % 1) * im.width))] /
-              206,
+            cloud![4 * (coords[k + 1] + Math.floor((cloudU - Math.floor(cloudU)) * im.width))] / 206,
           )
         : 0
       for (let l = 0; l < 3; l++) {

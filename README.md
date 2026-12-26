@@ -13,6 +13,12 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Rendering in 0.13
+
+The atlas retains the canvas and its click targets together for still maps at spans of seven light years or more. The orbital clock keeps running. A change in zoom, language, hover, ruler, loaded catalogue, viewport or camera position triggers a redraw. Camera drift is measured from the last painted centre with a tolerance of 1/32 of a physical pixel. Animated close-ups and live measurements keep rendering.
+
+The renderer reuses HIP screen cells and marker storage and caches the widths of up to 512 labels. The software globe interpolates the diffuse lighting curve from a lookup table and evaluates it directly near the terminator. Hidden tabs suspend the frame loop, including autoplay and flights, until they are visible again.
+
 ## Touch navigation in 0.12
 
 Swipe up on the map to zoom out and down to zoom in. Spread two fingers to zoom in or pinch to zoom out. The same gestures work within a focused object. Use Back or Main journey to leave the close-up. A tap still opens an object or selects a ruler endpoint.

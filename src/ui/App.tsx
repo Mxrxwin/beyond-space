@@ -370,15 +370,20 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     },
     { signal },
   )
-  document.addEventListener(
-    'visibilitychange',
-    () => {
-      journey.suspendOrbits(document.hidden)
-    },
-    { signal },
-  )
+  // Suspend the entire animation loop while hidden, including autoplay and
+  // flights. Some browsers still issue occasional background frame callbacks.
+  function visibility() {
+    cancelAnimationFrame(frame)
+    journey.suspendOrbits(document.hidden)
+    if (!document.hidden) frame = requestAnimationFrame(draw)
+  }
+  document.addEventListener('visibilitychange', visibility, { signal })
   window.addEventListener('hashchange', journey.deepLink, { signal })
   if (location.hash) void journey.deepLink()
+  let progress = -1,
+    barWidth = -1,
+    distance = -1,
+    language = -1
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
     const rulerHeight = innerWidth <= 680 ? document.getElementById('measure')?.offsetHeight : undefined
@@ -386,14 +391,25 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
     if (!result) return
     if (result.state) update(result.state)
     const { p, hidden, value, lang, width } = result
-    rail.style.setProperty('--pos', p * 100 + '%')
-    seek.value = String(Math.round(p * 10000))
-    scale.hidden = hidden
-    const text = length(value, lang)
-    if (units.textContent !== text) units.textContent = text
-    bar.style.width = width + 'px'
+    if (p !== progress) {
+      progress = p
+      rail.style.setProperty('--pos', p * 100 + '%')
+    }
+    const slider = Math.round(p * 10000)
+    if (seek.valueAsNumber !== slider) seek.valueAsNumber = slider
+    if (scale.hidden !== hidden) scale.hidden = hidden
+    if (value !== distance || lang !== language) {
+      units.textContent = length(value, lang)
+      distance = value
+      language = lang
+    }
+    if (width !== barWidth) {
+      bar.style.width = width + 'px'
+      barWidth = width
+    }
   }
-  frame = requestAnimationFrame(draw)
+  if (document.hidden) journey.suspendOrbits(true)
+  else frame = requestAnimationFrame(draw)
   return () => {
     events.abort()
     cancelAnimationFrame(frame)

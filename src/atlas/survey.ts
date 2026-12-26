@@ -92,7 +92,8 @@ export function createSurvey(
   }
   // Brightest first. Suppress markers in crowded screen cells, never move their centres.
   // The visible screen set remains bounded even when the full catalogue is in range.
-  const used = new Set()
+  // One byte per screen cell, reused throughout a zoom or flight.
+  let used = new Uint8Array(0)
   function visible(
     span: number,
     origin: Vec3,
@@ -109,22 +110,30 @@ export function createSurvey(
       cell = 14,
       cols = Math.ceil(width / cell) + 1
     const limit = Math.min(1500, Math.ceil((width * height) / 800))
-    used.clear()
+    if (width <= 0 || height <= 0) return
+    const cells = cols * Math.ceil(height / cell)
+    if (cells > used.length) used = new Uint8Array(cells)
+    else used.fill(0, 0, cells)
+    let count = 0
     const depth = Math.hypot(...origin) / LY
     const fade = clamp((65000 - extent) / 40000)
     for (const s of stars) {
       if (Math.abs(s.ly - depth) > extent * 1.5) continue
-      const x = cx + (s.px - ox) * k,
-        y = cy + (s.py - oy) * k
+      const dx = (s.px - ox) * k,
+        dy = (s.py - oy) * k
+      const x = cx + dx,
+        y = cy + dy
       if (x < 6 || y < 6 || x > width - 6 || y > height - 6) continue
       const key = Math.floor(y / cell) * cols + Math.floor(x / cell)
-      if (used.has(key)) continue
+      if (used[key]) continue
       const intensity =
-        fade * clamp((1.5 - Math.abs(s.ly - depth) / extent) * 3) * clamp(Math.hypot(x - cx, y - cy) / 30)
+        fade *
+        clamp((1.5 - Math.abs(s.ly - depth) / extent) * 3) *
+        clamp(Math.sqrt(dx * dx + dy * dy) / 30)
       if (intensity < 0.12) continue
-      used.add(key)
+      used[key] = 1
       callback(s, x, y, intensity)
-      if (used.size >= limit) break
+      if (++count >= limit) break
     }
   }
   // Neighbours in physical space (three coordinates), not neighbours on the sky.

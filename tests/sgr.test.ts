@@ -1,17 +1,22 @@
 import { createOrbitClock } from '../src/atlas/clock.js'
-import type { Point, Vec3, Body } from '../src/atlas/types.js'
+import type { Point, Vec3, Body, PaintState } from '../src/atlas/types.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from '../src/atlas/catalog.js'
 import { focusSpan, camera, project } from '../src/atlas/camera.js'
 import { renderer } from '../src/render/render.js'
-import { AU, add } from '../src/atlas/orbits.js'
+import { createSurvey } from '../src/atlas/survey.js'
+import * as skyData from '../src/data/sky-data.js'
+import { images } from '../src/render/sphere.js'
+import { AU, LY, add } from '../src/atlas/orbits.js'
 
 const db = catalog(new Date('2026-12-19T00:00:00Z'))
 function instrument(gl: object | null = null, width = 1440, height = 900, lang: 0 | 1 = 0) {
   const stats = {
     labels: new Map<string, Point>(),
     lines: 0,
+    clears: 0,
+    widths: 0,
     ellipses: 0,
     max: 0,
     images: [] as { image: HTMLCanvasElement; x: number; y: number; width: number; height: number }[],
@@ -23,7 +28,13 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
       createLinearGradient: () => ({ addColorStop: noop }),
       createRadialGradient: () => ({ addColorStop: noop }),
       fillText: (s: string, x: number, y: number) => stats.labels.set(s, [x, y]),
-      measureText: (s: string) => ({ width: s.length * 7 }),
+      clearRect() {
+        stats.clears++
+      },
+      measureText(s: string) {
+        stats.widths++
+        return { width: s.length * 7 }
+      },
       ellipse() {
         stats.ellipses++
       },
@@ -44,12 +55,17 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
     getContext: (k: string) => (k === '2d' ? brush : gl),
   })
   const sky = node()
+  let resize: () => void = noop
   Object.assign(globalThis, {
     innerWidth: width,
     innerHeight: height,
     devicePixelRatio: 2,
     Image: class {},
-    window: { addEventListener: noop },
+    window: {
+      addEventListener(key: string, fn: () => void) {
+        if (key === 'resize') resize = fn
+      },
+    },
     document: { querySelector: (id: string) => (id === '#sky' ? sky : node()), createElement: node },
   })
   const view = renderer(db)
@@ -77,7 +93,7 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
       reduce,
     })
   }
-  return { view, draw, stats, sky }
+  return { view, draw, stats, sky, resize }
 }
 
 test('Sagittarius A* stays clickable without drawing distant Solar System orbits', () => {
@@ -262,4 +278,95 @@ test('moving markers track the ends of their orbital trails and remain clickable
   } finally {
     clock.move(0)
   }
+})
+
+function wideMap(): PaintState {
+  return {
+    span: 36 * LY,
+    origin: [0, 0, 0],
+    lang: 0,
+    focus: null,
+    hyp: true,
+    p: 0.53,
+    shift: 0,
+    verticalOffset: 0,
+    time: 0,
+    film: false,
+    mouse: [-1, -1],
+    measure: [],
+    reduce: false,
+  }
+}
+
+test('an idle stellar chart keeps rendered markers and labels until an interaction or resize', () => {
+  const { view, stats, resize } = instrument()
+  const frame = wideMap()
+  view.paint(frame)
+  const [x, y] = stats.labels.get('Sirius')!
+  const widths = stats.widths
+  for (let i = 1; i <= 180; i++) {
+    frame.time = i / 30
+    frame.orbitDays = i / 120
+    frame.origin = [(i * AU) / 180, 0, 0]
+    view.paint(frame)
+  }
+  assert.equal(stats.clears, 1)
+  assert.equal(view.hit(x + 1, y - 4), 'sirius')
+  frame.mouse = [x + 1, y - 4]
+  view.paint(frame)
+  assert.equal(stats.clears, 2)
+  assert.equal(stats.widths, widths)
+  frame.lang = 1
+  view.paint(frame)
+  assert.ok(stats.labels.has('Сириус'))
+  const translated = stats.widths
+  resize()
+  view.paint(frame)
+  assert.equal(stats.clears, 4)
+  assert.ok(stats.widths > translated)
+  frame.measure.active = true
+  frame.measure.push('sirius')
+  view.paint(frame)
+  view.paint(frame)
+  assert.equal(stats.clears, 6)
+})
+
+test('tiny camera steps accumulate, and new survey data and moving views invalidate the canvas', () => {
+  const { view, stats } = instrument()
+  const frame = wideMap()
+  view.paint(frame)
+  frame.origin[0] = (frame.span / 900) * 0.01
+  view.paint(frame)
+  assert.equal(stats.clears, 1)
+  frame.origin[0] *= 2
+  view.paint(frame)
+  assert.equal(stats.clears, 2)
+  view.useSurvey(createSurvey(skyData))
+  view.paint(frame)
+  assert.equal(stats.clears, 3)
+  for (let i = 0; i < 10; i++) {
+    frame.span *= 1.05
+    view.paint(frame)
+  }
+  assert.equal(stats.clears, 13)
+  frame.film = true
+  view.paint(frame)
+  assert.equal(stats.clears, 14)
+})
+
+test('the final view repaints while the background image loads and rests after the first complete frame', () => {
+  const { view, stats } = instrument()
+  const frame = wideMap()
+  frame.p = 1
+  frame.span = camera(1).span
+  images.clear()
+  view.paint(frame)
+  view.paint(frame)
+  assert.equal(stats.clears, 2)
+  Object.assign(images.get('cmb')!, { complete: true, naturalWidth: 1024 })
+  view.paint(frame)
+  view.paint(frame)
+  assert.equal(stats.clears, 3)
+  assert.equal(stats.images.at(-1)?.image, images.get('cmb'))
+  images.clear()
 })

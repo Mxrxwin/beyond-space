@@ -76,7 +76,10 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   }
   function suspendOrbits(hidden: boolean) {
     suspended = hidden
-    if (!hidden) lastFrame = performance.now()
+    if (!hidden) {
+      previous = lastPaintTime = lastFrame = performance.now()
+      invalidateUI()
+    }
   }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   let survey: Survey | undefined, pendingSurvey: Promise<Survey | null> | undefined

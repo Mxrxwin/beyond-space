@@ -10,6 +10,12 @@ import { clamp, project, layer } from '../atlas/camera.js'
 import { createRings, ringExtent, opacity, saturnRadius } from './rings.js'
 import { createSphere, lighting, loadImage } from './sphere.js'
 
+type StillMap = Pick<
+  PaintState,
+  'span' | 'origin' | 'p' | 'focus' | 'lang' | 'hyp' | 'shift' | 'verticalOffset' | 'film' | 'reduce'
+> & {
+  hover: string | undefined
+}
 type Label = { o: Body; x: number; y: number; r: number }
 type Box = { id: string; x: number; y: number; w: number; h: number; r?: never }
 type Hit = Box | { id: string; x: number; y: number; r: number }
@@ -39,6 +45,19 @@ export function renderer(db: Catalog) {
     effects = createEffects(),
     objects = Object.values(db)
   let survey: Survey | undefined, labelEdge: number
+  let still: StillMap | undefined
+  const widths = new Map<string, number>()
+  function textWidth(text: string, fixed: boolean) {
+    const key = (fixed ? '14/' : '12/') + text
+    let width = widths.get(key)
+    if (width === undefined) {
+      width = g.measureText(text).width
+      if (widths.size >= 512) widths.delete(widths.keys().next().value!)
+      widths.set(key, width)
+    }
+    return width
+  }
+  let surveyCount = 0
   const surveyHits: { id: string; x: number; y: number }[] = []
   const rich = objects.filter((o) => o.number)
   const core = objects.filter((o) => !o.number)
@@ -52,6 +71,8 @@ export function renderer(db: Catalog) {
   const solar = db.solar.children!.filter((id) => id === 'sun' || db[id].type === 'planet')
   let counts = new Map<string, number>()
   const paintSky = () => {
+    still = undefined
+    widths.clear()
     w = innerWidth
     h = innerHeight
     dpr = Math.min(devicePixelRatio, 2)
@@ -65,6 +86,7 @@ export function renderer(db: Catalog) {
   paintSky()
   window.addEventListener('resize', paintSky)
   function hit(x: number, y: number) {
+    if (x < 0 || y < 0 || x >= w || y >= h) return
     let closest = Infinity,
       id,
       extended,
@@ -94,7 +116,8 @@ export function renderer(db: Catalog) {
       }
     }
     if (id) return id
-    for (const b of surveyHits) {
+    for (let i = 0; i < surveyCount; i++) {
+      const b = surveyHits[i]
       const ds = (b.x - x) ** 2 + (b.y - y) ** 2
       if (ds < 49 && ds < closest) {
         closest = ds
@@ -110,8 +133,8 @@ export function renderer(db: Catalog) {
     const count = counts.get(o.id),
       group = o.satelliteGroup ?? o.planetarySystem
     const suffix = count ? '+' + count : ''
-    const textWidth = g.measureText(name).width + 12
-    const width = textWidth + (count ? g.measureText(suffix).width + 10 : 0)
+    const nameWidth = textWidth(name, fixed) + 12
+    const width = nameWidth + (count ? textWidth(suffix, fixed) + 10 : 0)
     const choices: Point[] = [
       [x + 9 + r, y - 11],
       [x - width - 9 - r, y - 11],
@@ -125,7 +148,9 @@ export function renderer(db: Catalog) {
       !hits.some(
         (b) => b.r && b.r <= 10 && b.x > u - 3 && b.x < u + width + 3 && b.y > v - 2 && b.y < v + 24,
       )
-    for (const [u, v] of [...choices.filter(clear), ...choices]) {
+    let position: Point | undefined
+    for (const choice of choices) {
+      const [u, v] = choice
       if (
         u < 12 ||
         u + width > labelEdge - 12 ||
@@ -134,26 +159,32 @@ export function renderer(db: Catalog) {
         boxes.some((b) => b.x < u + width + 6 && u < b.x + b.w + 6 && v < b.y + 23 && b.y < v + 23)
       )
         continue
-      const b = { id: o.id, x: u, y: v, w: width, h: 22 }
-      hits.unshift(b)
-      if (count) hits.unshift({ ...b, id: group!, x: u + textWidth, w: width - textWidth })
-      boxes.push(b)
-      g.save()
-      g.shadowColor = 'black'
-      g.shadowBlur = 4
-      g.lineJoin = 'round'
-      g.lineWidth = 3
-      g.strokeStyle = 'rgba(0,0,0,.67)'
-      g.strokeText(name, u + 6, v + 15)
-      g.fillStyle = active ? '#fff' : fixed ? '#d6e0eb' : '#a9b0bc'
-      g.fillText(name, u + 6, v + 15)
-      if (count) {
-        g.fillStyle = hover === group ? 'white' : '#95d7ff'
-        g.fillText(suffix, u + textWidth + 3, v + 15)
+      position ??= choice
+      if (clear(choice)) {
+        position = choice
+        break
       }
-      g.restore()
-      return
     }
+    if (!position) return
+    const [u, v] = position
+    const b = { id: o.id, x: u, y: v, w: width, h: 22 }
+    hits.unshift(b)
+    if (count) hits.unshift({ ...b, id: group!, x: u + nameWidth, w: width - nameWidth })
+    boxes.push(b)
+    g.save()
+    g.shadowColor = 'black'
+    g.shadowBlur = 4
+    g.lineJoin = 'round'
+    g.lineWidth = 3
+    g.strokeStyle = 'rgba(0,0,0,.67)'
+    g.strokeText(name, u + 6, v + 15)
+    g.fillStyle = active ? '#fff' : fixed ? '#d6e0eb' : '#a9b0bc'
+    g.fillText(name, u + 6, v + 15)
+    if (count) {
+      g.fillStyle = hover === group ? 'white' : '#95d7ff'
+      g.fillText(suffix, u + nameWidth + 3, v + 15)
+    }
+    g.restore()
   }
   function dot(x: number, y: number, c: string, r: number, active: boolean) {
     glow(g, x, y, r * 5, c, active ? 0.54 : 0.24)
@@ -243,6 +274,47 @@ export function renderer(db: Catalog) {
     const scale = h / span,
       cx = (w - shift) / 2,
       cy = h * 0.477 + verticalOffset
+    const nextHover = hit(...mouse)
+    // Keep the existing canvas AND its hit regions. Compare against the last
+    // painted centre, so even subpixel camera movement eventually repaints.
+    const wide = span >= 7 * LY && !measure.active && !measure.length
+    if (
+      wide &&
+      still &&
+      still.span === span &&
+      still.p === p &&
+      still.focus === focus &&
+      still.shift === shift &&
+      still.verticalOffset === verticalOffset &&
+      still.lang === lang &&
+      still.hyp === hyp &&
+      still.film === film &&
+      still.reduce === reduce &&
+      still.hover === nextHover &&
+      Math.hypot(origin[0] - still.origin[0], origin[1] - still.origin[1], origin[2] - still.origin[2]) *
+        scale *
+        dpr <
+        1 / 32
+    )
+      return
+    still = undefined
+    hover = nextHover
+    function retainMap() {
+      if (wide)
+        still = {
+          span,
+          origin: [...origin],
+          p,
+          focus,
+          lang,
+          hyp,
+          shift,
+          verticalOffset,
+          film,
+          reduce,
+          hover,
+        }
+    }
     const pos = (v: Vec3) => project(v, origin, scale, cx, cy)
     // Only the decorative sky moves. The extra margin keeps its edges offscreen.
     const depth = clamp(Math.log10((123e9 * LY) / span) / 20)
@@ -250,8 +322,7 @@ export function renderer(db: Catalog) {
       ? 'none'
       : `translateX(${-Math.min(shift * 0.016, w * 0.008)}px) scale(${1.02 + 0.075 * depth})`
     labelEdge = w - shift
-    hover = hit(...mouse)
-    surveyHits.length = 0
+    surveyCount = 0
     hits = []
     boxes = []
     g.clearRect(0, 0, w, h)
@@ -279,9 +350,11 @@ export function renderer(db: Catalog) {
         )
       }
     }
+    let live = false
     if (end > 0) {
       const im = loadImage('cmb'),
         width = Math.min(w * 0.97, h * 1.57)
+      if (!im) live = true
       if (im) {
         g.globalAlpha = end * 0.68
         g.drawImage(im, cx - width / 2, cy - width / 4, width, width / 2)
@@ -289,6 +362,7 @@ export function renderer(db: Catalog) {
       }
     }
     if (end >= 0.99) {
+      if (!live) retainMap()
       world.style.cursor = 'default'
       return
     }
@@ -418,7 +492,11 @@ export function renderer(db: Catalog) {
           g.fillStyle = s.color
           g.fillRect(x - size / 2, y - size / 2, size, size)
         }
-        surveyHits.push({ id: s.id, x, y })
+        const marker = (surveyHits[surveyCount] ??= { id: s.id, x, y })
+        marker.id = s.id
+        marker.x = x
+        marker.y = y
+        surveyCount++
         if (!film && (active || (s.mag < 2.15 && intensity > 0.5)))
           names.push({ o: survey!.card(s.id)!, x, y, r: 3 })
       })
@@ -456,7 +534,10 @@ export function renderer(db: Catalog) {
         g.globalAlpha *= 0.21
         body(o, x, y, r, time)
         g.restore()
-      } else body(o, x, y, r, time)
+      } else {
+        if (o.type !== 'galaxy' && o.type !== 'nebula' && o.type !== 'cluster') live = true
+        body(o, x, y, r, time)
+      }
       hits.unshift({ x, y, id: o.id, r: Math.max(9, r) })
       if (
         !film &&
@@ -498,6 +579,7 @@ export function renderer(db: Catalog) {
       }
     }
     g.globalAlpha = 1
+    if (!live) retainMap()
     world.style.cursor = hit(...mouse) ? 'pointer' : measure.active ? 'crosshair' : 'default'
   }
   return {
@@ -507,6 +589,7 @@ export function renderer(db: Catalog) {
       window.removeEventListener('resize', paintSky)
     },
     useSurvey(layer: Survey) {
+      still = undefined
       survey = layer
     },
   }
