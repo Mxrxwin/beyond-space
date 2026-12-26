@@ -231,6 +231,11 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
   function scrub(delta: number) {
     framePair(false)
     if (playing) play(false)
+    // The CMB search result is the final timeline view, not a zoomable body.
+    if (focus === 'cmb') {
+      home()
+      p = goal = 1
+    }
     if (!focus && panel) show(null)
     if (focus) {
       const o = db[focus],
@@ -405,7 +410,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       id: focus || cam.id,
       step: cam.n,
       scrollingBack,
-      end: !focus && p >= 0.986,
+      end: (focus || cam.id) === 'cmb',
       hint: p < 0.025 && !focus && !playing,
     }
   }
@@ -467,9 +472,9 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     view.paint({
       ...scene,
       lang,
-      focus: framed ? null : focus,
+      focus: framed || focus === 'cmb' ? null : focus,
       hyp,
-      p: framed ? 0 : p,
+      p: framed ? 0 : focus === 'cmb' ? 1 : p,
       shift,
       rulerOffset,
       time: clock,
@@ -493,7 +498,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     lastLabel = label
     const hidden =
       !framed &&
-      ((!focus && p >= 0.986) ||
+      (id === 'cmb' ||
         !!(
           focus &&
           !o.d &&
@@ -522,6 +527,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     suspendOrbits,
     draw,
     deepLink,
+    loadSurvey,
     keydown,
     visit,
     back,

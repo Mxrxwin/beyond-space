@@ -144,5 +144,18 @@ export function createSurvey(
     }
     return closest.map((x) => x.id)
   }
-  return { card, visible, nearest, count: stars.length }
+  // Only the small named subset needs a text index. A numeric lookup
+  // makes cards for the displayed rows, never the whole survey.
+  const namedStars = Object.keys(popular).flatMap((hip) => card('hip-' + hip) ?? [])
+  function findHip(prefix: string, limit: number, exclude?: string): Body[] {
+    const exact = byId.get('hip-' + prefix)
+    const results: Body[] = []
+    if (exact && exact.id !== exclude) results.push(card(exact.id)!)
+    for (const s of stars) {
+      if (results.length >= limit) break
+      if (s !== exact && s.id !== exclude && s.id.startsWith(prefix, 4)) results.push(card(s.id)!)
+    }
+    return results
+  }
+  return { card, visible, nearest, namedStars, findHip, count: stars.length }
 }

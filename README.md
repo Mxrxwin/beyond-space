@@ -13,6 +13,14 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
+## Object search in 0.11
+
+Click the magnifying glass between the clock and ruler or press `/`. Type a name in English or Russian, regardless of interface language. Search accepts stable object IDs, Messier numbers and HIP numbers. Try `Андромеда`, `M31`, `trappist-1-e` or `HIP 30438`. The asterisk distinguishes the black hole `M87*` from the galaxy `M87`.
+
+Up to ten matches appear, with exact names and IDs first. Click a result or use ↑ and ↓ followed by Enter to fly to the object and open its card. Back returns to the previous view. Escape closes search without changing the selection.
+
+With the ruler active, search selects an endpoint. Open search again to pick the second object, or select it on the map. The camera automatically fits both objects when their centers differ.
+
 ## Ruler and title transitions in 0.10
 
 Select the ruler in the top toolbar. Choose two objects on the map, or start with Earth–Moon or Earth–Sun. Drag the heading to move the panel on desktop. On a phone, swipe down on the grip to fold the bottom sheet and up to expand it. Clicking the heading also toggles the panel.
@@ -73,7 +81,7 @@ The black hole model traces light to two intersections with a thin disk around a
 
 ## Catalogue in 0.2
 
-The main journey loads 9,481 additional HIP stars as it approaches interstellar space. The extra table is about 407 KiB. At most 1,500 of these stars appear at once. The brightest marker in each occupied screen cell takes priority. Select a star to see up to four nearby stars from the catalogue, ranked by 3D separation. Scroll out from the star to see the surrounding field.
+The atlas loads 9,481 additional HIP stars on first search, when opening a star card or as the main journey approaches interstellar space. The main catalogue remains searchable if the HIP data fails to load. The extra table is about 407 KiB. At most 1,500 of these stars appear at once. The brightest marker in each occupied screen cell takes priority. Select a star to see up to four nearby stars from the catalogue, ranked by 3D separation. Scroll out from the star to see the surrounding field.
 
 The atlas also adds 99 Messier entries. Open the Virgo Cluster to explore its selected galaxies, or the Milky Way to visit clusters and nebulae. See [SOURCES.md](SOURCES.md) for selection, uncertainties and credits.
 
@@ -87,4 +95,4 @@ The atlas also adds 99 Messier entries. Open the Virgo Cluster to explore its se
 
 ## Limitations
 
-The atlas uses a curated subset of objects and approximate positions. See [sources and modelling limits](SOURCES.md). The background, belt particles and web filaments are illustrations. Search, more catalogue coverage and broader mobile support remain future work.
+The atlas uses a curated subset of objects and approximate positions. See [sources and modelling limits](SOURCES.md). The background, belt particles and web filaments are illustrations. Wider catalogue coverage and broader mobile support remain future work.

@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 10.1</div>
+      <div className="eyebrow">Beyond Space · 11</div>
       <h1>BEYOND°</h1>
       <p>
         {tr(
@@ -13,8 +13,8 @@ export function About({ lang }: { lang: Language }) {
       </p>
       <p>
         {tr(
-          'Backspace / Delete steps back. Home returns to your journey. Space toggles autoplay. C hides the controls. Esc closes a panel or leaves cinema mode.',
-          'Backspace / Delete возвращает на шаг. Home — к путешествию. Пробел запускает автопрокрутку. C скрывает управление. Esc закрывает панель или выводит из кинорежима.',
+          'Press / to search in English or Russian. Use the arrow keys and Enter to choose a result. Backspace / Delete steps back. Home returns to your journey. Space toggles autoplay. C hides the controls. Esc closes a panel or leaves cinema mode.',
+          'Нажми / для поиска на русском или английском. Выбирай стрелками и нажми Enter. Backspace / Delete возвращает на шаг. Home — к путешествию. Пробел запускает автопрокрутку. C скрывает управление. Esc закрывает панель или выводит из кинорежима.',
         )}
       </p>
       <h3>

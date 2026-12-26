@@ -2,6 +2,7 @@ import { OrbitClock } from './OrbitClock.js'
 import { useLayoutEffect, useState } from 'react'
 import { types } from '../atlas/catalog.js'
 import { stops, clamp } from '../atlas/camera.js'
+import { Search } from './Search.js'
 import { Ruler } from './Ruler.js'
 import type { Journey, Snapshot } from '../atlas/journey.js'
 import { Details, length } from './Details.js'
@@ -60,6 +61,7 @@ function Header({ state, journey }: Props) {
         </button>
         <nav>
           {!state.film && <OrbitClock state={state} journey={journey} />}
+          <Search state={state} journey={journey} />
           <Button
             id="ruler"
             symbol="ruler"
@@ -291,6 +293,17 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   window.addEventListener(
     'keydown',
     (e) => {
+      if (document.getElementById('atlas-search') || e.isComposing || e.defaultPrevented) return
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === '/' || (e.code === 'Slash' && !e.shiftKey))
+      ) {
+        e.preventDefault()
+        if (!e.repeat) el('search').click()
+        return
+      }
       if (
         e.target instanceof HTMLElement &&
         e.target.closest('#orbit-clock') &&

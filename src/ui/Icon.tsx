@@ -23,6 +23,12 @@ const paths = {
   ),
   chevron: <path d="m5 9 7 7 7-7" strokeWidth="2" />,
   frame: <path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5M8 12h8" />,
+  search: (
+    <>
+      <circle cx="10" cy="10" r="6.75" />
+      <path d="m15 15 6 6" />
+    </>
+  ),
   ruler: (
     <>
       <path d="M3 15L15 3L21 9L9 21Z M6 12L8 14M9 9L12 12M12 6L14 8" />
