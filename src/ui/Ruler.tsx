@@ -1,38 +1,176 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { PointerEvent } from 'react'
+import { clamp, project } from '../atlas/camera.js'
 import { distance, LY } from '../atlas/orbits.js'
 import type { Journey, Snapshot } from '../atlas/journey.js'
+import type { Body, Language } from '../atlas/types.js'
 import { Icon } from './Icon.js'
-import { length, travel } from './Details.js'
+import { format, length, starAge, travel } from './Details.js'
 
-const pairs = [
-  ['earth', 'moon'],
-  ['earth', 'mars'],
-  ['sun', 'neptune'],
-  ['sun', 'proxima-centauri'],
-]
+const pairs = ['moon', 'sun']
+const physicalBodies = new Set(['planet', 'dwarf', 'moon', 'star', 'exoplanet'])
+export function diameters(a: Body, b: Body) {
+  if (!physicalBodies.has(a.type) || !physicalBodies.has(b.type) || !a.d || !b.d) return
+  const [large, small] = a.d >= b.d ? [a, b] : [b, a]
+  return { large, small, ratio: large.d / small.d }
+}
+
+function Comparison({ a, b, lang }: { a: Body; b: Body; lang: Language }) {
+  const sizes = diameters(a, b)
+  const ages = [a, b].filter((o) => starAge(o.id, lang))
+  if (!sizes && !ages.length) return null
+  return (
+    <div className="comparison">
+      {sizes && (
+        <>
+          <div className="comparison-label">
+            <span>{lang ? 'Диаметры' : 'Diameters'}</span>
+            <strong>
+              {sizes.large.names[lang]} / {sizes.small.names[lang]} <b>≈ {format(sizes.ratio, lang)}×</b>
+            </strong>
+          </div>
+          {[sizes.large, sizes.small].map((o) => (
+            <div className="diameter-row" key={o.id}>
+              <span>{o.names[lang]}</span>
+              <div className="diameter-track" aria-hidden="true">
+                <i style={{ backgroundColor: o.color, width: (100 * o.d) / sizes.large.d + '%' }} />
+              </div>
+              <span>{length(o.d, lang)}</span>
+            </div>
+          ))}
+        </>
+      )}
+      {ages.map((o) => (
+        <div className="age-row" key={o.id}>
+          <span>
+            {o.names[lang]} · {lang ? 'возраст' : 'age'}
+          </span>
+          <span>≈ {starAge(o.id, lang)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+type Drag = {
+  id: number
+  x: number
+  y: number
+  left: number
+  top: number
+  sheet: boolean
+  moved: boolean
+}
+function place(panel: HTMLElement, x: number, y: number) {
+  const left = clamp(x, 10, Math.max(10, innerWidth - panel.offsetWidth - 10))
+  const top = clamp(y, 10, Math.max(10, innerHeight - panel.offsetHeight - 10))
+  panel.style.setProperty('--left', left + 'px')
+  panel.style.setProperty('--top', top + 'px')
+}
+function useRulerPanel(selection: string) {
+  const panel = useRef<HTMLElement>(null)
+  const drag = useRef<Drag | null>(null)
+  const skipClick = useRef(false)
+  const [collapsed, setCollapsed] = useState(false)
+  useLayoutEffect(() => setCollapsed(false), [selection])
+  useLayoutEffect(() => {
+    const node = panel.current!
+    function keepVisible() {
+      if (!node.style.getPropertyValue('--left') || innerWidth <= 680) return
+      place(node, node.offsetLeft, node.offsetTop)
+    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(keepVisible)
+    observer?.observe(node)
+    window.addEventListener('resize', keepVisible)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', keepVisible)
+    }
+  }, [])
+  function finish() {
+    drag.current = null
+    panel.current?.style.removeProperty('--pull')
+    panel.current?.removeAttribute('data-moving')
+  }
+  const handle = {
+    onPointerDown(e: PointerEvent<HTMLButtonElement>) {
+      if (e.button !== 0 || drag.current) return
+      const p = panel.current!
+      skipClick.current = false
+      drag.current = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        left: p.offsetLeft,
+        top: p.offsetTop,
+        sheet: innerWidth <= 680,
+        moved: false,
+      }
+      e.currentTarget.setPointerCapture(e.pointerId)
+    },
+    onPointerMove(e: PointerEvent<HTMLButtonElement>) {
+      const d = drag.current
+      if (!d || e.pointerId !== d.id) return
+      const dx = e.clientX - d.x,
+        dy = e.clientY - d.y
+      if (!d.moved && Math.hypot(dx, dy) < 5) return
+      d.moved = true
+      skipClick.current = true
+      const node = panel.current!
+      node.dataset.moving = 'true'
+      if (d.sheet)
+        node.style.setProperty('--pull', clamp(dy, -14, collapsed ? 10 : node.offsetHeight - 62) + 'px')
+      else place(node, d.left + dx, d.top + dy)
+    },
+    onPointerUp(e: PointerEvent<HTMLButtonElement>) {
+      const d = drag.current
+      if (!d || d.id !== e.pointerId) return
+      if (d.sheet && Math.abs(e.clientY - d.y) > 28) setCollapsed(e.clientY > d.y)
+      finish()
+    },
+    onLostPointerCapture: finish,
+    onPointerCancel: finish,
+    onClick(e: React.MouseEvent) {
+      if (!skipClick.current || e.detail === 0) setCollapsed((c) => !c)
+      skipClick.current = false
+    },
+  }
+  return { panel, collapsed, handle }
+}
 
 export function Ruler({ state, journey }: { state: Snapshot; journey: Journey }) {
-  const { lang, db, measure, measuring, framed } = state
-  if (!measuring) return null
+  const { lang, db, measure, framed } = state
+  const { panel, collapsed, handle } = useRulerPanel(measure.join('/'))
   const [a, b] = measure.map((id) => db[id])
   const tr = (en: string, ru: string) => (lang ? ru : en)
-  const names = (first: string, second: string) => db[first].names[lang] + ' ↔ ' + db[second].names[lang]
+  const names = (first: Body, second: Body) => first.names[lang] + ' ↔ ' + second.names[lang]
   const km = b ? distance(a.pos, b.pos) : 0
+  const projected = b ? Math.min(km, Math.hypot(...project(b.pos, a.pos, 1, 0, 0))) : 0
   const centers = measure.some((id) => ['group', 'shell'].includes(db[id].type))
   const hasLight = km > 0 && km < 1e8 * LY && !measure.includes('cmb') && !measure.includes('web')
   const heading = b
-    ? names(a.id, b.id) + (a.planetData || b.planetData ? tr(' · model', ' · модель') : '')
+    ? names(a, b) + (a.planetData || b.planetData ? tr(' · model', ' · модель') : '')
     : a
       ? a.names[lang] + ' · ' + tr('Select a second object', 'Выбери второй объект')
       : tr('Select two objects', 'Выбери два объекта')
   return (
-    <section id="measure" aria-label={tr('3D ruler', 'Линейка 3D')}>
+    <section
+      ref={panel}
+      id="measure"
+      aria-label={tr('3D ruler', 'Линейка 3D')}
+      data-collapsed={collapsed}
+    >
       <div className="measure-top">
-        <span className="measure-name">{heading}</span>
-        {a && (
-          <button id="measure-new" onClick={() => journey.tool(true)}>
-            {tr('New pair', 'Новая пара')}
-          </button>
-        )}
+        <button
+          className="measure-grip"
+          {...handle}
+          aria-expanded={!collapsed}
+          aria-controls="measure-body"
+          title={tr('Drag to move · Click to fold', 'Перетащи для перемещения · Нажми, чтобы свернуть')}
+        >
+          <i aria-hidden="true" />
+          <span>{heading}</span>
+        </button>
         <button
           id="measure-close"
           aria-label={tr('Close ruler', 'Закрыть линейку')}
@@ -41,58 +179,72 @@ export function Ruler({ state, journey }: { state: Snapshot; journey: Journey })
           <Icon name="close" />
         </button>
       </div>
-      {!a && (
-        <div className="measure-pairs">
-          {pairs.map(([first, second]) => (
-            <button key={second} data-pair={second} onClick={() => journey.measurePair(first, second)}>
-              <i style={{ backgroundColor: db[second].color }} />
-              {names(first, second)}
-            </button>
-          ))}
-        </div>
-      )}
-      {b && (
-        <>
-          <dl className="measure-values">
-            <div>
-              <dt>{tr('Distance', 'Расстояние')}</dt>
-              <dd>{length(km, lang)}</dd>
+      <div id="measure-body" inert={collapsed}>
+        <div className="measure-inner">
+          {!a && (
+            <div className="measure-pairs">
+              {pairs.map((id) => (
+                <button key={id} data-pair={id} onClick={() => journey.measurePair('earth', id)}>
+                  <i aria-hidden="true" />
+                  <span>{names(db.earth, db[id])}</span>
+                </button>
+              ))}
             </div>
-            {hasLight && (
-              <>
+          )}
+          {b && (
+            <>
+              <dl className="measure-values">
                 <div>
-                  <dt>{tr('Light time', 'Свет в пути')}</dt>
-                  <dd>{travel(km, lang)}</dd>
+                  <dt>{tr('3D distance', 'В пространстве')}</dt>
+                  <dd>{length(km, lang)}</dd>
                 </div>
                 <div>
-                  <dt>{tr('Round trip', 'Туда и обратно')}</dt>
-                  <dd>{travel(2 * km, lang)}</dd>
+                  <dt>{tr('On map · 2D', 'На карте · 2D')}</dt>
+                  <dd>{length(projected, lang)}</dd>
                 </div>
-              </>
-            )}
-          </dl>
-          <div className="measure-bottom">
-            <span>
-              {!km
-                ? tr('Shared model center', 'Общий центр в модели')
-                : !hasLight
-                  ? tr(
-                      'Light time unavailable at this scale',
-                      'На этом масштабе время пути не рассчитано',
-                    )
-                  : centers
-                    ? tr('Between model centers', 'Между центрами в модели')
-                    : tr('Estimated at current model positions', 'Оценка по текущим положениям в модели')}
-            </span>
-            {km > 0 && (
-              <button id="measure-fit" aria-pressed={framed} onClick={() => journey.framePair(!framed)}>
-                <Icon name="frame" />
-                {framed ? tr('Return', 'Вернуться') : tr('Fit both', 'Оба в кадре')}
+                {hasLight && (
+                  <div>
+                    <dt>{tr('Light time', 'Свет в пути')}</dt>
+                    <dd>{travel(km, lang)}</dd>
+                  </div>
+                )}
+              </dl>
+              <Comparison a={a} b={b} lang={lang} />
+              <p className="measure-explanation">
+                {!km
+                  ? tr('Shared model center', 'Общий центр в модели')
+                  : !hasLight
+                    ? tr(
+                        'Light time unavailable at this scale',
+                        'На этом масштабе время пути не рассчитано',
+                      )
+                    : centers
+                      ? tr(
+                          'Measured between model centers. The map omits depth.',
+                          'Между центрами в модели. Карта не показывает глубину.',
+                        )
+                      : tr(
+                          'The map omits depth. Light time uses the 3D distance.',
+                          'Карта не показывает глубину. Время пути рассчитано по 3D.',
+                        )}
+              </p>
+            </>
+          )}
+          {a && (
+            <div className="measure-bottom">
+              <button id="measure-new" onClick={() => journey.tool(true)}>
+                {tr('New pair', 'Новая пара')}
               </button>
-            )}
-          </div>
-        </>
-      )}
+              {km > 0 && (
+                <button id="measure-fit" aria-pressed={framed} onClick={() => journey.framePair(!framed)}>
+                  <Icon name="frame" />
+                  {framed ? tr('Return', 'Вернуться') : tr('Fit both', 'Оба в кадре')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   )
 }

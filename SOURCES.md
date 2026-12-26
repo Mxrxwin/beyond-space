@@ -2,7 +2,13 @@
 
 ## Ruler and light time
 
-The ruler uses the same vacuum light speed as the object cards (299,792.458 km/s). It divides the current 3D center separation by this speed and doubles that estimate for a round trip. This geometric estimate omits motion during propagation, processing delays, gravitational effects and expansion. We omit times for coincident centers, the cosmic web, the CMB and separations of 100 million light years or more, matching the distance cutoff used for cards. Group markers represent model centers.
+The ruler uses the same vacuum light speed as the object cards (299,792.458 km/s). It divides the current 3D center separation by this speed. The 2D measurement uses the length of the projected separation vector at unit scale. It excludes the depth component. This geometric estimate omits motion during propagation, processing delays, gravitational effects and expansion. We omit times for coincident centers, the cosmic web, the CMB and separations of 100 million light years or more, matching the distance cutoff used for cards. Group markers represent model centers.
+
+## Stellar distances and ages
+
+- The Sirius entry uses the rounded [NASA Hubble distance of 8.6 light years](https://science.nasa.gov/missions/hubble/measuring-a-white-dwarf-star/) in place of the earlier table value of 8.7094. Its direction is unchanged. The Alpha Centauri marker uses the coordinates of component A. The catalogue distance of 4.3441 light years is consistent with [NASA’s rounded value for A and B](https://science.nasa.gov/svs/alpha-centauri-stellar-system/).
+- The ages are estimates from specific stellar evolution models. For Sirius the displayed 225–250 million years comes from [Liebert et al.](https://arxiv.org/abs/astro-ph/0507523). For Alpha Centauri A and B the estimate of 5.3 ± 0.3 billion years comes from [Joyce and Chaboyer](https://arxiv.org/abs/1806.07567). Other model assumptions can give different results.
+- Diameter ratios use the catalogue diameters in kilometres, larger divided by smaller. The normalised bars have linear widths. The sizes of map dots, framing spans and illustrative surfaces do not enter this calculation.
 
 ## Orbital motion
 

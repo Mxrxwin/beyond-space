@@ -1,3 +1,4 @@
+import { project } from '../src/atlas/camera.js'
 import { orbitalRates, defaultRateIndex } from '../src/atlas/clock.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -202,21 +203,27 @@ test('ruler presets track the pair, preserve the focal object and restore naviga
   journey.tool(true)
   tick()
   const original = frames.at(-1)!
-  assert.equal(markup().match(/data-pair=/g)?.length, 4)
+  assert.equal(markup().match(/data-pair=/g)?.length, 2)
+  assert.match(markup(), /data-pair="moon"/)
+  assert.match(markup(), /data-pair="sun"/)
   journey.measurePair('earth', 'moon')
   tick()
   const { db, framed } = journey.snapshot()
   assert.equal(framed, true)
   assert.equal(journey.snapshot().focus, 'europa')
   assert.equal(frames.at(-1)!.focus, null)
-  assert.ok(frames.at(-1)!.rulerOffset! > 0)
+  assert.ok(frames.at(-1)!.shift > 0)
   assert.deepEqual(
     frames.at(-1)!.origin,
     db.earth.pos.map((x, i) => (x + db.moon.pos[i]) / 2),
   )
   assert.match(markup(), /Earth ↔ Moon/)
   assert.match(markup(), /Light time/)
-  assert.match(markup(), /Round trip/)
+  assert.doesNotMatch(markup(), /Round trip/)
+  assert.match(markup(), /On map · 2D/)
+  assert.match(markup(), /3D distance/)
+  assert.match(markup(), /Diameters/)
+  assert.match(markup(), /3[.]667/)
   journey.framePair(false)
   tick()
   assert.equal(frames.at(-1)!.span, original.span)
@@ -246,7 +253,9 @@ test('ruler updates live, covers both languages and skips light time at unmodell
   journey.language()
   assert.match(markup(), /Земля ↔ Марс/)
   assert.match(markup(), /Свет в пути/)
-  assert.match(markup(), /Туда и обратно/)
+  assert.doesNotMatch(markup(), /Туда и обратно/)
+  assert.match(markup(), /Диаметры/)
+  assert.match(markup(), /На карте · 2D/)
   journey.scrub(0.1)
   assert.equal(journey.snapshot().framed, false)
   journey.tool(true)
@@ -264,5 +273,50 @@ test('ruler updates live, covers both languages and skips light time at unmodell
   journey.tool(true)
   assert.equal(journey.snapshot().framed, false)
   assert.equal(journey.snapshot().measuring, true)
+  journey.dispose()
+})
+
+test('the ruler separates projected and spatial distance and handles stars without fake group diameters', () => {
+  const { journey, markup } = setup(true)
+  journey.tool(true)
+  journey.measurePair('solar', 'sirius')
+  assert.match(markup(), /8\.6 ly/)
+  assert.match(markup(), /3\.537 ly/)
+  assert.match(markup(), /225–250 million yr/)
+  assert.doesNotMatch(markup(), /diameter-track/)
+  journey.measurePair('sirius', 'alpha-centauri-a')
+  assert.match(markup(), /5\.3 ± 0\.3 billion yr/)
+  assert.equal(markup().match(/diameter-track/g)?.length, 2)
+  journey.dispose()
+})
+
+test('both presets fit beside the desktop ruler or above the phone sheet', () => {
+  const { journey, frames } = setup(true)
+  let now = performance.now()
+  journey.tool(true)
+  for (const id of ['moon', 'sun']) {
+    journey.measurePair('earth', id)
+    for (const [width, height] of [
+      [390, 844],
+      [1280, 720],
+      [1920, 1080],
+    ]) {
+      journey.draw((now += 80), 360, height, width)
+      const frame = frames.at(-1)!
+      const { db } = journey.snapshot()
+      const center = (width - frame.shift) / 2
+      for (const name of ['earth', id]) {
+        const [x, y] = project(
+          db[name].pos,
+          frame.origin,
+          height / frame.span,
+          center,
+          height * 0.477 + frame.rulerOffset!,
+        )
+        assert.ok(x > 0 && x < width - frame.shift)
+        assert.ok(y > 100 && y < (width < 680 ? height - 320 : height - 88))
+      }
+    }
+  }
   journey.dispose()
 })

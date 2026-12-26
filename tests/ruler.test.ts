@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog } from '../src/atlas/catalog.js'
-import { pairScene, project } from '../src/atlas/camera.js'
+import { project } from '../src/atlas/camera.js'
 import { AU, LY } from '../src/atlas/orbits.js'
 import { visibleLine } from '../src/render/ruler.js'
-import { travel } from '../src/ui/Details.js'
+import { diameters } from '../src/ui/Ruler.js'
+import { starAge, travel } from '../src/ui/Details.js'
 
-test('round trips double vacuum light time before selecting a display unit', () => {
+test('one-way light time uses the 3D distance and localized units', () => {
   assert.equal(travel(299792.458, 0), '1 s')
   assert.equal(travel(AU, 0), '8.317 min')
-  assert.equal(travel(2 * AU, 0), '16.63 min')
   assert.equal(travel(LY, 0), '1 yr')
   assert.equal(travel(299792.458 * 45, 1), '45 с')
   assert.equal(travel(299792.458 * 90, 1), '1,5 мин')
@@ -37,24 +37,24 @@ test('dashed measurements clip at screen edges before drawing even across extrem
   assert.deepEqual(visibleLine([-1e9, 250], [1e9, 250], 1440, 900)?.[0], [0, 250])
 })
 
-test('all four shortcuts keep both endpoints visible on wide and narrow displays', () => {
+test('Sirius is more distant in 3D but projects closer than Alpha Centauri', () => {
+  const { sirius, alpha, solar } = catalog()
+  const onMap = (p: typeof sirius) => Math.hypot(...project(p.pos, solar.pos, 1 / LY, 0, 0))
+  assert.ok(Math.abs(Math.hypot(...sirius.pos) / LY - 8.6) < 1e-9)
+  assert.ok(Math.abs(Math.hypot(...alpha.pos) / LY - 4.3441) < 1e-9)
+  assert.ok(Math.abs(onMap(sirius) - 3.54) < 0.01)
+  assert.ok(Math.abs(onMap(alpha) - 4.34) < 0.01)
+})
+test('diameters compare known physical bodies in either order, never viewport sizes', () => {
   const db = catalog()
-  for (const [first, second] of [
-    ['earth', 'moon'],
-    ['earth', 'mars'],
-    ['sun', 'neptune'],
-    ['sun', 'proxima-centauri'],
-  ]) {
-    for (const [w, h] of [
-      [390, 844],
-      [1280, 720],
-      [1920, 1080],
-    ]) {
-      const scene = pairScene(db[first], db[second], w, h)
-      for (const id of [first, second]) {
-        const [x, y] = project(db[id].pos, scene.origin, h / scene.span, w / 2, h * (0.477 + 0.112))
-        assert.ok(x > w * 0.15 && x < w * 0.85 && y > h * 0.38 && y < h * 0.8, id)
-      }
-    }
-  }
+  const ratio = diameters(db.earth, db.sun)!
+  assert.equal(ratio.large.id, 'sun')
+  assert.equal(ratio.small.id, 'earth')
+  assert.equal(ratio.ratio, 1392700 / 12742)
+  assert.deepEqual(diameters(db.sun, db.earth), ratio)
+  for (const id of ['solar', 'alpha', 'proxima-b', 'oort', 'sgr', 'web', 'cmb'])
+    assert.equal(diameters(db.earth, db[id]), undefined)
+  assert.match(starAge('sirius', 0)!, /225–250/)
+  assert.match(starAge('alpha-centauri-b', 1)!, /5,3 ± 0,3/)
+  assert.equal(starAge('vega', 1), undefined)
 })

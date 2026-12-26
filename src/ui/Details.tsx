@@ -95,6 +95,13 @@ export function travel(km: number, l: Language) {
             : [1, 's', 'с']
   return format(t / s, l) + ' ' + [a, b][l]
 }
+// Model ages are only shown for systems with a documented estimate.
+export function starAge(id: string, l: Language) {
+  if (id === 'sun') return l ? '4,6 млрд лет' : '4.6 billion yr'
+  if (id === 'sirius') return l ? '225–250 млн лет' : '225–250 million yr'
+  if (id === 'alpha-centauri-a' || id === 'alpha-centauri-b')
+    return l ? '5,3 ± 0,3 млрд лет' : '5.3 ± 0.3 billion yr'
+}
 const notes: Record<string, TextPair> = {
   milky: [
     'Our Sun orbits in a spiral arm about 26,700 light-years from the centre. The view from outside the disk is a reconstruction.',
@@ -252,7 +259,9 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
   if (o.a) row('Semi-major axis', 'Большая полуось', length(o.a, l))
   if (o.planetData && o.a) row('Light from host star', 'Свет от звезды', travel(o.a, l))
   if (o.period) row('Orbital period', 'Период обращения', format(o.period, l) + tr(' days', ' сут.'))
-  if (id === 'earth' || id === 'sun' || id === 'solar' || id === 'cmb')
+  const age = starAge(id, l)
+  if (age) row('Estimated age', 'Оценка возраста', age)
+  if (id === 'earth' || id === 'solar' || id === 'cmb')
     row(
       'Age',
       'Возраст',

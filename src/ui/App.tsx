@@ -119,6 +119,29 @@ function Header({ state, journey }: Props) {
     </>
   )
 }
+// Keep the button mounted so focus survives a title change. Only the text
+// is replaced, so orbit updates cannot restart a transition.
+function RevealedTitle({ state, journey }: Props) {
+  const { id, lang, db } = state
+  const title = db[id].names[lang]
+  const [label, setLabel] = useState({ title, previous: '', reverse: false })
+  if (label.title !== title)
+    setLabel({ title, previous: label.title, reverse: !state.focus && state.scrollingBack })
+  return (
+    <button id="name" onClick={journey.title} aria-label={title}>
+      <span
+        key={title}
+        className="title-mask"
+        data-reveal={!!label.previous}
+        data-reverse={label.reverse}
+      >
+        {label.previous && <span aria-hidden="true" className="title-out" data-name={label.previous} />}
+        <span className="title-in">{title}</span>
+      </span>
+      <Icon name="arrow" />
+    </button>
+  )
+}
 function Timeline({ state, journey }: Props) {
   const { lang, db, id, step, playing, end, hint } = state
   const tr = (a: string, b: string) => (lang ? b : a)
@@ -139,17 +162,14 @@ function Timeline({ state, journey }: Props) {
       </section>
       <footer>
         <div id="meta" hidden={end || state.framed}>
-          <div id="category">
+          <div id="category" key={id + lang}>
             {id === 'earth'
               ? tr('Terrestrial planet', 'Планета земной группы')
               : id === 'solar' || (o.type === 'group' && o.archive)
                 ? tr('Planetary system', 'Планетная система')
                 : types[o.type][lang]}
           </div>
-          <button id="name" onClick={journey.title}>
-            {o.names[lang]}
-            <Icon name="arrow" />
-          </button>
+          <RevealedTitle state={state} journey={journey} />
         </div>
         <div id="hint" style={{ opacity: hint && !state.measuring ? 1 : 0 }}>
           <Icon name="mouse" />
@@ -324,7 +344,7 @@ export function App({ journey }: { journey: Journey }) {
     <>
       <div id="ui">
         <Header state={state} journey={journey} />
-        <Ruler state={state} journey={journey} />
+        {state.measuring && <Ruler state={state} journey={journey} />}
         <Timeline state={state} journey={journey} />
       </div>
       <button

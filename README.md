@@ -13,11 +13,16 @@ Use Node.js 22.13+ LTS or 24 LTS and npm. Run `npm ci` once, then `npm run dev` 
 
 Deploy `dist/index.html` with `dist/assets/` to a static host. The site fetches WebP maps and the HIP catalogue as needed. Open `dist/Beyond-Space.html` directly for a portable copy with the maps, catalogue and runtime embedded. External EHT, NASA and DSS2 images require a network connection.
 
-## Light travel time in 0.9
+## Ruler and title transitions in 0.10
 
-Open the ruler in the top toolbar. Pick two objects on the map, or try one of four shortcuts (Earth–Moon, Earth–Mars, Sun–Neptune and Sun–Proxima Centauri). **Fit both** tracks the midpoint of the pair as they orbit. **Return** restores the original view and keeps the measurement. **New pair** clears the selection. Escape closes the ruler.
+Select the ruler in the top toolbar. Choose two objects on the map, or start with Earth–Moon or Earth–Sun. Drag the heading to move the panel on desktop. On a phone, swipe down on the grip to fold the bottom sheet and up to expand it. Clicking the heading also toggles the panel.
 
-Distance uses the 3D coordinates of the two centers, even when they appear close in projection. One-way and round-trip light times are estimates for the current positions held fixed. Change the orbital speed to see the values evolve or pause to inspect them. At cosmological scales the ruler shows distance alone.
+- **3D distance** measures the separation of the centers in space. **On map · 2D** uses the same orthographic projection as the map. Depth can make a distant star look closer on the screen. For example, Sirius projects to about 3.54 light years from the Sun while its 3D distance is about 8.6 light years.
+- **Light time** uses the spatial separation at the current instant, treating both endpoints as fixed. The estimate is omitted on cosmological scales.
+- **Diameters** compares stars, planets, dwarf planets and moons with known sizes. The larger diameter is divided by the smaller one. System markers and schematic close-ups do not provide physical diameters. Selected stars also show age estimates.
+- **Fit both** follows the midpoint of the pair. **Return** restores the prior view. **New pair** clears the selection. Escape closes the ruler.
+
+The lower-left title slides into view as you cross scales. Scrolling back reverses the animation. The reduced-motion preference disables these transitions.
 
 ## Global orbital clock in 0.8.2
 
@@ -82,4 +87,4 @@ The atlas also adds 99 Messier entries. Open the Virgo Cluster to explore its se
 
 ## Limitations
 
-The atlas uses a curated subset of objects and approximate positions. See [sources and modelling limits](SOURCES.md). The background, belt particles and web filaments are illustrations. Search, size comparison, more catalogue coverage and mobile layouts remain future work.
+The atlas uses a curated subset of objects and approximate positions. See [sources and modelling limits](SOURCES.md). The background, belt particles and web filaments are illustrations. Search, more catalogue coverage and broader mobile support remain future work.

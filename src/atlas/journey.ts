@@ -30,6 +30,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     audio: AudioContext | undefined,
     muted = true
   let p = 0,
+    scrollingBack = false,
     goal = 0,
     focus: string | null = null,
     panel: string | null = null,
@@ -400,6 +401,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       rateIndex,
       id: focus || cam.id,
       step: cam.n,
+      scrollingBack,
       end: !focus && p >= 0.986,
       hint: p < 0.025 && !focus && !playing,
     }
@@ -415,11 +417,13 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     if (!pendingSurvey && (p > 0.305 || goal > 0.4)) loadSurvey()
     zoom *= Math.exp(Math.log(zoomTarget / zoom) * mix)
     if (Math.abs(zoomTarget - zoom) < 0.0001) zoom = zoomTarget
+    if (p !== goal) scrollingBack = goal < p
     p += (goal - p) * mix
     if (Math.abs(goal - p) < 0.000025) p = goal
-    const on = panel ? drawerWidth : 0
-    // Put the tracked pair below the ruler, with space above the playback rail.
-    const offset = framed ? height * 0.112 : 0
+    // Leave the default ruler position clear without moving objects when the panel is dragged.
+    const side = framed && width > 680 ? Math.min(width * 0.46, 388) : 0
+    const on = panel ? drawerWidth : side
+    const offset = framed && width <= 680 ? -Math.min(126, height * 0.135) : 0
     rulerOffset += (offset - rulerOffset) * mix
     if (Math.abs(offset - rulerOffset) < 0.2) rulerOffset = offset
     shift += (on - shift) * mix
@@ -447,7 +451,7 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
     if (!reduce) clock += clamp((now - lastPaintTime) / 1000, 0, 0.08)
     lastPaintTime = now
     const destination = framed
-      ? pairScene(db[measure[0]], db[measure[1]], width, height)
+      ? pairScene(db[measure[0]], db[measure[1]], width - side, height)
       : { span, origin }
     if (flight) {
       const from = flight.anchor ? { span: flight.from.span, origin: db[flight.anchor].pos } : flight.from
