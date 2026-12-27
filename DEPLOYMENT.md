@@ -1,6 +1,14 @@
 # Static hosting
 
-The release candidate builds locally and in GitHub Actions. Publishing is a separate step. The workflow has read access to the repository and uploads a build artifact only.
+The release candidate builds locally and in GitHub Actions. Publishing is a separate step. The workflow has read access to the repository and uploads two build artifacts.
+
+## Repository presentation
+
+The [English](README.md) and [Russian](README.ru.md) project pages use the banner and object renders in [docs/media](docs/media). The repository artwork stays out of the application build.
+
+- **About** — use the description and topic keywords from [package.json](package.json). Add the website address once the deployment is live.
+- **Social preview** — [social-preview.jpg](docs/media/social-preview.jpg) is a 1280 × 640 cover for GitHub repository settings. The web atlas uses separate [object cards](public/preview).
+- **Downloads** — check the first successful run on `main` for both artifacts before announcing availability.
 
 ## Build for a site address
 
@@ -12,7 +20,7 @@ SITE_URL=https://example.org/atlas/ npm run verify
 npm run preview
 ```
 
-For the automated build, set the repository variable `SITE_URL` to override the same default. Pull requests, pushes to `main` and manual runs produce the `beyond-space-static` artifact. Rebuild if the public address changes.
+For the automated build, set the repository variable `SITE_URL` to override the same default. Pull requests, pushes to `main` and manual runs produce `Beyond-Space.html` for direct download and `beyond-space-static` for hosting. Rebuild if the public address changes.
 
 ## Files to serve
 

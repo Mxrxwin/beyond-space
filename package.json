@@ -1,6 +1,25 @@
 {
   "name": "beyond-space",
   "version": "0.19.0",
+  "description": "An interactive atlas of the universe, from Earth to the cosmic microwave background. Explore in English or Russian, online or offline.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mxrxwin/beyond-space.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Mxrxwin/beyond-space/issues"
+  },
+  "keywords": [
+    "astronomy",
+    "space",
+    "solar-system",
+    "star-catalog",
+    "webgl",
+    "canvas",
+    "typescript",
+    "react",
+    "data-visualization"
+  ],
   "private": true,
   "type": "module",
   "license": "MIT",

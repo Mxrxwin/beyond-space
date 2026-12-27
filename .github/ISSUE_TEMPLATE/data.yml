@@ -1,0 +1,26 @@
+name: Catalogue correction
+description: Flag an incorrect value, translation, object name or source credit.
+title: '[Data] '
+body:
+  - type: markdown
+    attributes:
+      value: English and Russian are welcome. Можно писать по-русски.
+  - type: input
+    id: object
+    attributes:
+      label: Object name, HIP number or link fragment
+      placeholder: '#messier-16'
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: Current and proposed values
+      description: Include the field name and language. For measurements, include units, uncertainty and reference date when known.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Supporting source
+      description: Link a catalogue, paper, image credit or other reference if available.

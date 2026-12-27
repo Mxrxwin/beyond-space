@@ -1,0 +1,43 @@
+name: Bug report
+description: Report a problem with navigation, rendering, a panel or a build.
+title: '[Bug] '
+body:
+  - type: markdown
+    attributes:
+      value: English and Russian are welcome. Можно писать по-русски.
+  - type: input
+    id: version
+    attributes:
+      label: Atlas version or commit
+      placeholder: 0.19.0
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Where did you see the problem?
+      options:
+        - Hosted website
+        - Portable HTML
+        - Local development or build
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the starting object, zoom direction and input method when relevant.
+      placeholder: Open Earth, select the Moon, then pinch to zoom out.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: Attach a screenshot or short recording if it helps. Remove private information first.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Device and software
+      description: Include browser, operating system, screen size and interface language. For build issues, include Node and npm versions.

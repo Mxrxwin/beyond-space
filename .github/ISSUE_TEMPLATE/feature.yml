@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a new destination, interaction or way to explore the atlas.
+title: '[Feature] '
+body:
+  - type: markdown
+    attributes:
+      value: English and Russian are welcome. Можно писать по-русски.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to explore or do?
+      description: Describe one example in the atlas and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it work?
+      description: A sketch, sample interaction or data source is welcome.

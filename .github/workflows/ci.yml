@@ -19,13 +19,20 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run verify
         env:
           SITE_URL: ${{ vars.SITE_URL }}
-      - uses: actions/upload-artifact@v7
+      - name: Upload the standalone viewer
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/Beyond-Space.html
+          archive: false
+          if-no-files-found: error
+      - name: Upload the static site
+        uses: actions/upload-artifact@v7
         with:
           name: beyond-space-static
           path: dist/
