@@ -1,6 +1,8 @@
-![BEYOND° · Interactive atlas of the universe](docs/media/cover.jpg)
+[![BEYOND° · Interactive atlas of the universe](docs/media/cover.jpg)](https://beyond-space-mxrxwin.vercel.app/)
 
-[Русский](README.ru.md) · [Get started](#get-started) · [Data & credits](SOURCES.md) · [0.19.0 · Release candidate](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
+## [▶ Explore BEYOND° live ↗](https://beyond-space-mxrxwin.vercel.app/)
+
+[Русский](README.ru.md) · [Get started](#get-started) · [Data & credits](SOURCES.md) · [Release 1.0.0](https://github.com/Mxrxwin/beyond-space/releases/tag/v1.0.0) · [Contribute](CONTRIBUTING.md)
 
 **BEYOND°** is a browser atlas that takes you from Earth to the cosmic microwave background in 11 stops. Zoom out at your own pace or press **Space** for the 105-second journey. Switch between English and Russian at any time.
 
@@ -10,7 +12,7 @@ Press **/** and search for `M16`, `Sgr A*` or `M57` to visit the objects above. 
 
 ## Get started
 
-**Just want to explore?** After a successful build on `main`, open [GitHub Actions](https://github.com/Mxrxwin/beyond-space/actions), select **Check and build BEYOND°** and download `Beyond-Space.html` from the run’s artifacts. Sign in to GitHub to download. Open the file directly in a browser. The maps and catalogue work offline. External photographs need a connection.
+**[Download the offline atlas](https://github.com/Mxrxwin/beyond-space/releases/download/v1.0.0/Beyond-Space.html)** · Open `Beyond-Space.html` in your browser. The maps and catalogue work offline. External photographs need a connection.
 
 **Run from source** with Node.js 24 and npm. From an existing checkout, start at `npm ci`.
 
@@ -45,7 +47,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No API keys or database are neede
 | Toggle cinema mode        | `C`                                                                           |
 | Close a photo or panel    | `Esc`                                                                         |
 
-Try the direct links `#jupiter`, `#messier-16` and `#cmb` after the atlas URL. They select a destination. The hosted build also provides bilingual link previews for primary objects.
+Jump straight to [Jupiter](https://beyond-space-mxrxwin.vercel.app/share/en/jupiter.html), the [Eagle Nebula](https://beyond-space-mxrxwin.vercel.app/share/en/messier-16.html) or the [cosmic microwave background](https://beyond-space-mxrxwin.vercel.app/share/en/cmb.html).
 
 ## Development
 

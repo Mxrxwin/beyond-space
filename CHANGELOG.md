@@ -1,5 +1,11 @@
 # BEYOND° release notes
 
+## 1.0.0 · First stable release
+
+- Travel from Earth to the cosmic microwave background in 11 stops. Follow the 105-second guided journey or use the scale to explore at your own pace.
+- Search 252 destinations and the Hipparcos star catalogue. Compare distances with the ruler, open an observation full screen or switch between English and Russian.
+- Share any primary destination with a localized preview. Download `Beyond-Space.html` to explore offline with all 13 maps embedded. External photographs still need an internet connection.
+
 ## 0.19.0 · Map transitions and object views
 
 - Inner and outer planets blend into their system markers according to projected orbit size. The Milky Way and Andromeda remain separate until their centres are less than 86 CSS pixels apart. The Local Group takes over gradually down to 26 pixels.

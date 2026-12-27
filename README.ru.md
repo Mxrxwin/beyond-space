@@ -1,6 +1,8 @@
-![BEYOND° · Интерактивный атлас Вселенной](docs/media/cover.jpg)
+[![BEYOND° · Интерактивный атлас Вселенной](docs/media/cover.jpg)](https://beyond-space-mxrxwin.vercel.app/)
 
-[English](README.md) · [Как запустить](#как-запустить) · [Источники](SOURCES.md) · [0.19.0 · Кандидат в релиз](CHANGELOG.md) · [Участие в проекте](CONTRIBUTING.md)
+## [▶ Открыть атлас BEYOND° ↗](https://beyond-space-mxrxwin.vercel.app/)
+
+[English](README.md) · [Как запустить](#как-запустить) · [Источники](SOURCES.md) · [Релиз 1.0.0](https://github.com/Mxrxwin/beyond-space/releases/tag/v1.0.0) · [Участие в проекте](CONTRIBUTING.md)
 
 **BEYOND°** — браузерный атлас Вселенной. Пройди 11 остановок от Земли до реликтового излучения в своём темпе или нажми **Пробел**, чтобы увидеть весь путь за 105 секунд. Язык интерфейса можно переключить с английского на русский в любой момент.
 
@@ -10,7 +12,7 @@
 
 ## Как запустить
 
-**Без установки.** После успешной сборки ветки `main` открой [GitHub Actions](https://github.com/Mxrxwin/beyond-space/actions), выбери **Check and build BEYOND°** и скачай `Beyond-Space.html` из раздела Artifacts. Для скачивания войди в GitHub. Открой файл в браузере. Карты и каталог работают офлайн, для загрузки внешних фотографий нужен интернет.
+**[Скачать офлайн-версию](https://github.com/Mxrxwin/beyond-space/releases/download/v1.0.0/Beyond-Space.html)** · Открой файл `Beyond-Space.html` в браузере. Карты и каталог работают офлайн, для загрузки внешних фотографий нужен интернет.
 
 **Из исходников.** Используй Node.js 24 и npm. Если репозиторий уже на компьютере, открой его папку и начни с `npm ci`.
 
@@ -45,7 +47,7 @@ npm run dev
 | Переключить кинорежим                | `C` в английской раскладке                                                                 |
 | Закрыть фото или панель              | `Esc`                                                                                      |
 
-Добавь к адресу атласа `#jupiter`, `#messier-16` или `#cmb`, чтобы открыть конкретный объект. В веб-версии для основных объектов есть превью ссылок на русском и английском.
+Открой сразу [Юпитер](https://beyond-space-mxrxwin.vercel.app/share/ru/jupiter.html), [туманность Орёл](https://beyond-space-mxrxwin.vercel.app/share/ru/messier-16.html) или [реликтовое излучение](https://beyond-space-mxrxwin.vercel.app/share/ru/cmb.html).
 
 ## Разработка
 

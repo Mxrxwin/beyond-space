@@ -1,18 +1,18 @@
 # Static hosting
 
-The release candidate builds locally and in GitHub Actions. Publishing is a separate step. The workflow has read access to the repository and uploads two build artifacts.
+The [live atlas](https://beyond-space-mxrxwin.vercel.app/) runs on Vercel. Version 1.0.0 uses a direct upload of the built site. Pushing to GitHub alone does not update production. The workflow has read access to the repository and uploads two build artifacts.
 
 ## Repository presentation
 
 The [English](README.md) and [Russian](README.ru.md) project pages use the banner and object renders in [docs/media](docs/media). The repository artwork stays out of the application build.
 
-- **About** — use the description and topic keywords from [package.json](package.json). Add the website address once the deployment is live.
+- **About** — use the description and topic keywords from [package.json](package.json). Keep the website field and both README links in sync with the production domain.
 - **Social preview** — [social-preview.jpg](docs/media/social-preview.jpg) is a 1280 × 640 cover for GitHub repository settings. The web atlas uses separate [object cards](public/preview).
-- **Downloads** — check the first successful run on `main` for both artifacts before announcing availability.
+- **Downloads** — attach `Beyond-Space.html` and a ZIP of the contents of `dist/` to the matching release.
 
 ## Build for a site address
 
-Set `SITE_URL` to the final public HTTPS directory, including any path prefix. The default is `https://mxrxwin.github.io/beyond-space/`, the proposed GitHub Pages address. The build uses it for canonical URLs and social images. Building does not reserve or publish that address.
+Set `SITE_URL` to the final public HTTPS directory, including any path prefix. The default is `https://beyond-space-mxrxwin.vercel.app/`. The build uses it for canonical URLs and social images. Building does not reserve or publish that address.
 
 ```sh
 npm ci
@@ -35,7 +35,7 @@ Use the contents of `dist/` as a unit. Serve `index.html` as the directory index
 | `LICENSE.txt` and `SOURCES.md` | Code licence, credits and scientific limitations            |
 | `.nojekyll`                    | Keeps the static output intact on a branch-based Pages host |
 
-For GitHub Pages, the build artifact is ready for a separate publication step. Keep the build workflow read-only. For caching, allow long lifetimes for hashed JS and CSS and revalidate HTML, covers and maps when they change.
+For Vercel, publish the contents of `dist/` to the existing project. For a source build use the Vite preset, `npm run build` and output directory `dist`. Keep the build workflow read-only. For caching, allow long lifetimes for hashed JS and CSS and revalidate HTML, covers and maps when they change.
 
 ## Check a release
 

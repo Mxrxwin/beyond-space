@@ -10,7 +10,7 @@ const root = siteRoot('https://example.org/test/atlas')
 
 test('build URL accepts HTTPS directories and rejects private or ambiguous URL components', () => {
   assert.equal(root.href, 'https://example.org/test/atlas/')
-  assert.equal(siteRoot('  ').href, 'https://mxrxwin.github.io/beyond-space/')
+  assert.equal(siteRoot('  ').href, 'https://beyond-space-mxrxwin.vercel.app/')
   assert.equal(siteRoot('https://example.org').href, 'https://example.org/')
   for (const value of [
     'https://a:b@example.org/',

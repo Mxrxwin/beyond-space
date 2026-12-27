@@ -5,7 +5,7 @@ import type { Body, Language } from '../src/atlas/types.js'
 import { morphologies } from '../src/data/messier.js'
 
 export function siteRoot(value?: string) {
-  const input = value?.trim() || 'https://mxrxwin.github.io/beyond-space/'
+  const input = value?.trim() || 'https://beyond-space-mxrxwin.vercel.app/'
   const url = new URL(input)
   if (!/^https:\/\//i.test(input) || url.username || url.password || /[?#\\]/.test(input))
     throw Error('SITE_URL must be an HTTPS directory URL without credentials, query or fragment')
