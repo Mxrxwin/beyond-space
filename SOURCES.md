@@ -11,7 +11,7 @@
 
 ## Ruler and light time
 
-The ruler uses the same vacuum light speed as the object cards (299,792.458 km/s). It divides the current 3D center separation by this speed. The 2D measurement uses the length of the projected separation vector at unit scale. It excludes the depth component. This geometric estimate omits motion during propagation, processing delays, gravitational effects and expansion. We omit times for coincident centers and separations of 100 million light years or more, matching the distance cutoff used for cards. The cosmic web and the observable universe have no single location and cannot serve as endpoints. Group markers represent model centers.
+The ruler uses the vacuum speed of light (299,792.458 km/s). It divides the current 3D center separation by this speed. The 2D measurement uses the length of the projected separation vector at unit scale. It excludes the depth component. This geometric estimate omits motion during propagation, processing delays, gravitational effects and expansion. We omit times for coincident centers and separations of 100 million light years or more. Cards show distance from Earth and omit the corresponding travel time. The cosmic web and the observable universe have no single location and cannot serve as endpoints. Group markers represent model centers.
 
 ## Stellar distances and ages
 
@@ -46,6 +46,8 @@ The model clock advances mean anomaly using the catalogue period on each fixed e
 - assets/cmb.webp © [ESA and the Planck Collaboration](https://www.esa.int/media/planck-cmb-black-background-en-375064), [CC BY-SA 3.0 IGO](https://creativecommons.org/licenses/by-sa/3.0/igo/). Resized and converted to WebP, displayed dimmed. It is a false-colour all-sky temperature map, not the outer surface of the Universe. [Observable diameter](https://kids.esa.int/the_universe/) and [CMB](https://science.nasa.gov/universe/glossary/).
 
 ## Rendering assumptions
+
+- Nebula colours and forms are illustrations. The [Eagle Nebula](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-16/) uses gold and blue with stylized dust columns. The [Trifid Nebula](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-20/) has dark lanes. Colours depend on the palette and can differ from the survey photographs. The light variations in gas, cluster stars and disks are artistic effects independent of the orbital clock.
 
 - The social covers in `public/preview/` use the atlas renderer and BEYOND° wordmark. They illustrate the Milky Way, Sagittarius A*, the Sun and the Orion Nebula. The Milky Way is also the default cover for other destinations.
 - The light path model uses the [Schwarzschild null geodesic equations](https://doi.org/10.1088/0004-637X/800/1/77). With `u = Rs / r` and impact parameter `b` in Schwarzschild radii, the solver integrates `u″ = 1.5 u² − u` from `u(0) = 0`, `u′(0) = 1/b`. A 1024 × 256 lookup texture stores the first two equatorial crossings. The critical impact parameter is `3√3 / 2` in these units. The estimated shadow diameter uses the same ratio to the horizon diameter.

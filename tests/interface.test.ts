@@ -620,3 +620,52 @@ test('all-sky views cannot be measured as points at the Sun', () => {
   assert.equal(journey.snapshot().focus, 'cmb')
   journey.dispose()
 })
+
+test('opening Earth stays on the journey and scrolls beyond the Moon with no history reset', () => {
+  const { journey, tick, frames, markup } = setup(true, () => 'earth')
+  tick()
+  journey.click(720, 430)
+  tick()
+  assert.equal(journey.snapshot().panel, 'earth')
+  assert.equal(journey.snapshot().focus, null)
+  assert.match(markup(), /id="history" hidden/)
+  journey.scrub(0.105)
+  assert.equal(tick().p, 0.105)
+  assert.equal(journey.snapshot().panel, null)
+  journey.pinch(400)
+  const position = tick().p
+  assert.ok(frames.at(-1)!.span > 3e8)
+  journey.home()
+  assert.equal(tick().p, position)
+  journey.dispose()
+})
+
+test('Earth is still a zoom destination when viewed from the lunar orbit', () => {
+  const { journey, tick, frames } = setup(true)
+  journey.seek(0.1)
+  tick()
+  const wide = frames.at(-1)!.span
+  journey.visit('earth')
+  tick()
+  assert.ok(frames.at(-1)!.span < wide / 30)
+  journey.back()
+  assert.equal(tick().p, 0.1)
+  journey.dispose()
+})
+
+test('nested Earth preserves Back and hands long zooms to the timeline at the same scale', () => {
+  const { journey, tick, frames } = setup(true)
+  journey.visit('jupiter')
+  journey.visit('earth')
+  tick()
+  journey.back()
+  assert.equal(journey.snapshot().focus, 'jupiter')
+  journey.visit('earth')
+  tick()
+  const scale = frames.at(-1)!.span
+  journey.pinch(88)
+  tick()
+  assert.equal(journey.snapshot().focus, null)
+  assert.ok(Math.abs(frames.at(-1)!.span / scale - 88) < 1e-7)
+  journey.dispose()
+})

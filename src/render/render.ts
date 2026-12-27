@@ -1,14 +1,26 @@
+import { nebulae } from './nebulae.js'
 import { drawRuler } from './ruler.js'
-import { solarDetail } from './systems.js'
+import { groupDetail, solarDetail } from './systems.js'
 import type { Body, Catalog, Vec3, Point, PaintState, Language } from '../atlas/types.js'
 import type { Survey } from '../atlas/survey.js'
-import { background, stardust, drawReservoir, field, glow, singularity, deepField } from './art.js'
+import {
+  background,
+  stardust,
+  drawReservoir,
+  field,
+  glow,
+  singularity,
+  deepField,
+  fieldLight,
+} from './art.js'
 import { createEffects } from './effects.js'
 import { lensExtent } from './optics.js'
 import { AU, LY, solarDiameter } from '../atlas/orbits.js'
 import { clamp, project, layer, fadeIn } from '../atlas/camera.js'
 import { createRings, ringExtent, opacity, saturnRadius } from './rings.js'
 import { createSphere, lighting, loadImage } from './sphere.js'
+
+const isAggregate = (id: string) => id === 'inner' || id === 'solar' || id === 'local'
 
 type StillMap = Pick<
   PaintState,
@@ -47,6 +59,8 @@ export function renderer(db: Catalog) {
     objects = Object.values(db)
   let survey: Survey | undefined, labelEdge: number
   let still: StillMap | undefined
+  let anchors = new Map<string, { slot: number; opacity: number }>()
+  let previousTime = 0
   const widths = new Map<string, number>()
   function textWidth(text: string, fixed: boolean) {
     const key = (fixed ? '14/' : '12/') + text
@@ -81,6 +95,7 @@ export function renderer(db: Catalog) {
     resizePending = false
     still = undefined
     widths.clear()
+    anchors.clear()
     w = Math.max(1, innerWidth)
     h = Math.max(1, innerHeight)
     // Keep the label and hit-test coordinate system in CSS pixels. A separate
@@ -109,10 +124,11 @@ export function renderer(db: Catalog) {
     let closest = Infinity,
       id,
       extended,
+      textHit,
       area = Infinity
     for (const b of hits) {
       if (b.r === undefined) {
-        if (x >= b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return b.id
+        if (x >= b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) textHit ??= b.id
         continue
       }
       const ds = (x - b.x) ** 2 + (y - b.y) ** 2
@@ -134,6 +150,9 @@ export function renderer(db: Catalog) {
         area = b.r
       }
     }
+    // A crowded label can graze another planet. Keep the visible dot
+    // selectable while giving text precedence over the wider touch halo.
+    if (textHit && closest > 25) return textHit
     if (id) return id
     for (let i = 0; i < surveyCount; i++) {
       const b = surveyHits[i]
@@ -145,7 +164,16 @@ export function renderer(db: Catalog) {
     }
     return id || extended
   }
-  function label(o: Body, x: number, y: number, r: number, lang: Language, fixed = false) {
+  function label(
+    o: Body,
+    x: number,
+    y: number,
+    r: number,
+    lang: Language,
+    fixed: boolean,
+    previous: typeof anchors,
+    step: number,
+  ) {
     const name = o.names[lang],
       active = hover === o.id
     g.font = (fixed ? '14' : '12') + 'px Helvetica Neue,Arial,sans-serif'
@@ -159,38 +187,63 @@ export function renderer(db: Catalog) {
       [x - width - 9 - r, y - 11],
       [x - width / 2, y - 28 - r],
       [x - width / 2, y + r + 7],
-      [x + 13, y + 25],
-      [x - width - 13, y - 45],
+      [x + 8 + r, y + 9],
+      [x - width - 8 - r, y - 31],
+      [x + 8 + r, y - 31],
+      [x - width - 8 - r, y + 9],
+      [x + 9 + r, y - 18],
+      [x - width - 9 - r, y - 4],
+      [x + 8 + r, y + 24 + r],
+      [x - width - 8 - r, y + 24 + r],
     ]
-    // Prefer a clear placement, then allow a faint point behind the text.
-    const clear = ([u, v]: Point) =>
-      !hits.some(
-        (b) => b.r && b.r <= 10 && b.x > u - 3 && b.x < u + width + 3 && b.y > v - 2 && b.y < v + 24,
+    // Keep the previous side while it fits. New positions need a larger
+    // clearance than an established one, avoiding flips at a boundary.
+    const old = previous.get(o.id)
+    function fits(slot: number, pad: number, avoidPoints: boolean) {
+      const [u, v] = choices[slot]
+      return (
+        u >= 6 + pad &&
+        u + width <= labelEdge - 6 - pad &&
+        v >= 0.117 * h - 6 + pad &&
+        v <= h - 104 - pad &&
+        !boxes.some(
+          (b) => b.x < u + width + pad && u < b.x + b.w + pad && v < b.y + 19 + pad && b.y < v + 19 + pad,
+        ) &&
+        (!avoidPoints ||
+          !hits.some(
+            (b) =>
+              b.r &&
+              b.r <= 10 &&
+              b.id !== o.id &&
+              b.x > u - pad / 2 &&
+              b.x < u + width + pad / 2 &&
+              b.y > v - pad / 2 &&
+              b.y < v + 22 + pad / 2,
+          ))
       )
-    let position: Point | undefined
-    for (const choice of choices) {
-      const [u, v] = choice
-      if (
-        u < 12 ||
-        u + width > labelEdge - 12 ||
-        v < 0.117 * h ||
-        v > h - 110 ||
-        boxes.some((b) => b.x < u + width + 6 && u < b.x + b.w + 6 && v < b.y + 23 && b.y < v + 23)
-      )
-        continue
-      position ??= choice
-      if (clear(choice)) {
-        position = choice
-        break
-      }
     }
-    if (!position) return
-    const [u, v] = position
+    let slot = old && fits(old.slot, 1, true) ? old.slot : choices.findIndex((_, i) => fits(i, 6, true))
+    if (slot < 0)
+      slot = old && fits(old.slot, 1, false) ? old.slot : choices.findIndex((_, i) => fits(i, 6, false))
+    // Fade out before changing sides. A label must never travel through
+    // its planet. Hit boxes follow the visible text, including the count.
+    let opacity = 1
+    if (old && old.slot !== slot && old.opacity > step) {
+      slot = old.slot
+      opacity = old.opacity - step
+    } else if (old && old.slot !== slot && step < 1) opacity = 0
+    else if (old) opacity = Math.min(1, old.opacity + step)
+    if (slot < 0) return false
+    anchors.set(o.id, { slot, opacity })
+    const [u, v] = choices[slot]
     const b = { id: o.id, x: u, y: v, w: width, h: 22 }
-    hits.unshift(b)
-    if (count) hits.unshift({ ...b, id: group!, x: u + nameWidth, w: width - nameWidth })
+    if (opacity * g.globalAlpha >= 0.35) {
+      hits.unshift(b)
+      if (count) hits.unshift({ ...b, id: group!, x: u + nameWidth, w: width - nameWidth })
+    }
     boxes.push(b)
     g.save()
+    g.globalAlpha *= opacity
     g.shadowColor = 'black'
     g.shadowBlur = 4
     g.lineJoin = 'round'
@@ -204,6 +257,7 @@ export function renderer(db: Catalog) {
       g.fillText(suffix, u + nameWidth + 3, v + 15)
     }
     g.restore()
+    return opacity < 1
   }
   function dot(x: number, y: number, c: string, r: number, active: boolean) {
     glow(g, x, y, r * 5, c, active ? 0.54 : 0.24)
@@ -218,13 +272,13 @@ export function renderer(db: Catalog) {
       g.stroke()
     }
   }
-  function body(o: Body, x: number, y: number, r: number, time: number) {
+  function body(o: Body, x: number, y: number, r: number, time: number, close: boolean) {
     const half = o.type === 'star' ? r * 1.55 : r
     if (
       o.id === 'milky' ||
       (r >= 32 && ['star', 'galaxy', 'nebula', 'quasar', 'black'].includes(o.type))
     ) {
-      const frame = effects(o, 2 * half * dpr, time)
+      const frame = effects(o, 2 * half * dpr, time, close)
       if (frame) {
         g.drawImage(frame, x - half, y - half, 2 * half, 2 * half)
         return
@@ -239,9 +293,10 @@ export function renderer(db: Catalog) {
         g.save()
         g.translate(x, y)
         g.rotate((o.number ?? 0) * 2.4)
-        g.drawImage(deepField(o.morph), -r, -r, r * 2, r * 2)
+        g.drawImage(deepField(o.morph, o.id), -r, -r, r * 2, r * 2)
         g.restore()
       } else g.drawImage(field(o.id), x - r, y - r, r * 2, r * 2)
+      if (close) fieldLight(g, x, y, r, o.number ?? 45, time, nebulae[o.id]?.bright)
       return
     }
     const sun = o.type === 'star',
@@ -303,7 +358,7 @@ export function renderer(db: Catalog) {
     const nextHover = hit(...mouse)
     // Keep the existing canvas AND its hit regions. Compare against the last
     // painted centre, so even subpixel camera movement eventually repaints.
-    const outerSolar = span >= 380 * AU && (!focus || focus === 'oort')
+    const outerSolar = span >= 6000 * AU && (!focus || focus === 'oort')
     const wide = (outerSolar || span >= 7 * LY) && !measure.active && !measure.length
     if (
       wide &&
@@ -409,11 +464,20 @@ export function renderer(db: Catalog) {
       return
     }
     const show = new Set<string>()
-    if (span < 12 * AU) solar.slice(0, 5).forEach((id) => show.add(id))
-    if (span >= 0.9 * AU && span < 380 * AU)
-      solar.slice(span >= 12 * AU ? 5 : 0).forEach((id) => show.add(id))
-    if (span >= 12 * AU && span < 380 * AU) show.add('inner')
-    if (span >= 380 * AU && span < 180 * LY) show.add('solar')
+    const visibility = new Map<string, number>()
+    const [gx, gy] = project(db.andromeda.pos, db.milky.pos, scale, 0, 0)
+    const { inner, outer, local } = groupDetail(scale, Math.hypot(gx, gy))
+    function include(id: string, alpha: number) {
+      if (alpha <= 0) return
+      show.add(id)
+      visibility.set(id, alpha)
+    }
+    for (const id of solar) {
+      if (id === 'sun' || db.inner.children!.includes(id)) include(id, inner)
+      else if (span >= 0.9 * AU) include(id, outer)
+    }
+    include('inner', (1 - inner) * outer)
+    if (span < 180 * LY) include('solar', 1 - outer)
     if (focus === 'alpha' || db.alpha.children!.includes(focus ?? ''))
       db.alpha.children!.forEach((id) => show.add(id))
     if (span >= 1 * LY && span < 610 * LY) show.add('alpha')
@@ -433,14 +497,13 @@ export function renderer(db: Catalog) {
       show.add('solar')
       for (const system of db.exoplanets.children!) show.add(db[system].parent!)
     }
-    counts = solarDetail(db, show, target, span, scale, pos)
+    counts = solarDetail(db, show, target, span, scale, pos, visibility)
     if (span > 8e3 * LY && span < 3e8 * LY) {
       for (const o of core)
         if (o.type === 'galaxy' && span < Math.max(1e7 * LY, Math.hypot(...o.pos) * 28)) show.add(o.id)
       if (focus === 'milky' || span < 180000 * LY) show.add('sgr')
     }
-    if (span > 1.2e7 * LY)
-      for (const id of ['local', 'virgo', 'coma', '3c273', 'ton', 'j0313']) show.add(id)
+    if (span > 1.2e7 * LY) for (const id of ['virgo', 'coma', '3c273', 'ton', 'j0313']) show.add(id)
     if (focus === 'm87') show.add('m87star')
     if (focus === 'local' || focus === 'virgo' || focus === 'pleiades')
       target!.children!.forEach((id) => show.add(id))
@@ -468,20 +531,38 @@ export function renderer(db: Catalog) {
     if (span > 3.5e7 * LY && focus !== 'virgo' && !db.virgo.children!.includes(focus ?? '')) {
       for (const id of db.virgo.children!) show.delete(id)
     }
-    if (span > 1.2e7 * LY && focus !== 'local' && !db.local.children!.includes(focus ?? '')) {
-      for (const id of db.local.children!) show.delete(id)
+    if (span > 3e5 * LY && focus !== 'local' && !db.local.children!.includes(focus ?? '')) {
+      for (const id of db.local.children!) {
+        // Keep the two main galaxies until their projected centres converge.
+        if (id === 'milky' || id === 'andromeda' || show.has(id)) {
+          show.delete(id)
+          include(id, local)
+        }
+      }
+      include('local', 1 - local)
     }
     if (focus === 'virgo') {
       for (const id of show) if (id !== focus && !target!.children!.includes(id)) show.delete(id)
     }
     // Keep selected endpoints when the normal scale filters collapse their system.
-    for (const id of measure) show.add(id)
+    if (target) {
+      visibility.delete(target.id)
+      if (target.parent) visibility.delete(target.parent)
+      if (focus === 'dwarfs' || focus === 'kuiper')
+        for (const id of target.children ?? []) visibility.delete(id)
+    }
+    for (const id of measure) {
+      show.add(id)
+      visibility.delete(id)
+    }
+    const alpha = (id: string) => (1 - end) * (visibility.get(id) ?? 1)
     const list = [...show].map((id) => db[id])
     g.globalAlpha = 1 - end
     for (const o of list) {
       if (!o.path || o.a! * scale < 8 || o.a! * scale > w * 2.6) continue
       const [x, y] = pos(db[o.parent!].pos)
       const orbit = orbits.get(o.id)!
+      g.globalAlpha = alpha(o.id) * fadeIn(8, 16, o.a! * scale)
       if (
         x + orbit.right * scale < -1 ||
         x + orbit.left * scale > w + 1 ||
@@ -498,6 +579,7 @@ export function renderer(db: Catalog) {
       // A short segment in the parent's reference frame indicates orbital
       // direction, including retrograde motion. No history buffer needed.
       if (orbitDays !== undefined && o.orbitAt && o.period && o.a! * scale >= 24) {
+        g.globalAlpha *= fadeIn(24, 35, o.a! * scale)
         const phase = (orbitDays % o.period) / o.period
         const projected = (u: number) => project(o.orbitAt!(u), [0, 0, 0], scale, x, y)
         const start = projected(phase - 0.085)
@@ -578,20 +660,26 @@ export function renderer(db: Catalog) {
       const detail = fadeIn(10, 16, diam)
       const marker = o.id === 'sun' ? 5 : o.number ? 2.3 : primary ? 3 : 1.5
       if (detail < 1) {
-        g.globalAlpha = (1 - end) * (1 - detail)
-        dot(x, y, o.color, marker, hover === o.id || measure.includes(o.id))
+        g.globalAlpha = alpha(o.id) * (1 - detail)
+        dot(x, y, nebulae[o.id]?.bright ?? o.color, marker, hover === o.id || measure.includes(o.id))
       }
       if (mode === 'point') r = marker
       else if (detail > 0) {
-        if (o.type !== 'galaxy' && o.type !== 'nebula' && o.type !== 'cluster') live = true
+        const close =
+          o.id === focus &&
+          r >= 56 &&
+          (o.type === 'nebula' || o.morph === 'open' || o.morph === 'globular' || o.id === 'pleiades')
+        if ((close && !reduce) || (o.type !== 'galaxy' && o.type !== 'nebula' && o.type !== 'cluster'))
+          live = true
         g.globalAlpha =
-          (1 - end) * light * detail * (o.id === focus && o.type === 'cluster' && o.children ? 0.21 : 1)
-        body(o, x, y, r, time)
+          alpha(o.id) * light * detail * (o.id === focus && o.type === 'cluster' && o.children ? 0.21 : 1)
+        body(o, x, y, r, reduce ? 0 : time, close)
       }
       g.globalAlpha = 1 - end
       // A barely visible, oversized disc must not intercept the whole map.
       if (light < 0.4) continue
-      hits.unshift({ x, y, id: o.id, r: Math.max(9, r) })
+      const aggregate = isAggregate(o.id)
+      if (alpha(o.id) >= (aggregate ? 0.5 : 0.32)) hits.unshift({ x, y, id: o.id, r: Math.max(9, r) })
       if (
         !film &&
         r < 0.22 * (w <= 680 ? Math.min(w, h) : h) &&
@@ -600,6 +688,10 @@ export function renderer(db: Catalog) {
       )
         names.push({ o, x, y, r: Math.max(r, bound) })
     }
+    const previous = anchors
+    anchors = new Map()
+    const step = reduce || time <= previousTime ? 1 : Math.min(1, (time - previousTime) / 0.115)
+    previousTime = time
     if (!film) {
       const priority = ({ o }: Label) =>
         o.id === hover
@@ -623,8 +715,11 @@ export function renderer(db: Catalog) {
       )
       for (const { o, x, y, r } of names) {
         if (boxes.length >= limit) break
-        label(o, x, y, r, lang, o.type === 'group')
+        const aggregate = isAggregate(o.id)
+        g.globalAlpha = (1 - end) * fadeIn(aggregate ? 0.6 : 0.37, 0.92, visibility.get(o.id) ?? 1)
+        if (g.globalAlpha > 0 && label(o, x, y, r, lang, o.type === 'group', previous, step)) live = true
       }
+      g.globalAlpha = 1 - end
       if (measure.length) {
         const [x, y] = pos(db[measure[0]].pos),
           [u, v] = measure[1] ? pos(db[measure[1]].pos) : mouse

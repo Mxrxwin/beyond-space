@@ -63,6 +63,11 @@ test('Messier estimates use the reported range, and DSS2 links target the select
     assert.equal(Number(url.searchParams.get('ra')), o.ra)
     assert.equal(Number(url.searchParams.get('dec')), o.dec)
     assert.equal(url.searchParams.get('hips'), 'CDS/P/DSS2/color')
+    const large = new URL(surveyImage(o, true)!)
+    assert.equal(large.searchParams.get('width'), '1600')
+    assert.equal(large.searchParams.get('height'), '1000')
+    for (const key of ['ra', 'dec', 'fov', 'hips'])
+      assert.equal(large.searchParams.get(key), url.searchParams.get(key))
   }
   assert.match(details(db['messier-7'], db, 0), /Distance range/)
   assert.match(details(stars[0], db, 1), /SIMBAD · HIP 30438/)

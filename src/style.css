@@ -552,7 +552,81 @@ figcaption {
 article figure {
   margin: 16px 0;
 }
-article img {
+article button.photo-open {
+  cursor: zoom-in;
+  padding: 0;
+  margin-bottom: 6px;
+  border: 0;
+  border-radius: 7px;
+}
+.photo-open svg {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 50%;
+  background: #080b12aa;
+  color: white;
+}
+#photo-view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: max(52px, env(safe-area-inset-top)) 3vw max(10px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  cursor: zoom-out;
+  color: white;
+  background: rgba(2, 3, 6, 0.97);
+}
+#photo-view[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+#photo-view::backdrop {
+  background: transparent;
+}
+#photo-view img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+#photo-view button {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+#photo-view button:hover {
+  background: var(--hover);
+}
+#photo-view button svg {
+  color: white;
+  width: 20px;
+  height: 20px;
+}
+#photo-view div {
+  text-align: center;
+  font-size: 15px;
+  padding: 12px 0 4px;
+}
+#photo-view small {
+  display: block;
+  margin-top: 3px;
+}
+article .photo-open img {
   width: 100%;
   height: 180px;
   object-fit: contain;
@@ -978,7 +1052,7 @@ body.open #end strong {
     font-size: 32px;
     overflow-wrap: anywhere;
   }
-  #drawer article img {
+  #drawer article .photo-open img {
     height: 146px;
   }
 }

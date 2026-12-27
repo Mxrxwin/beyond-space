@@ -88,13 +88,15 @@ const float critical=${shadowRatio};
 vec3 plasma(float u,float az,float side){
  float r=1./max(.001,u);
  if(r<3.||r>14.)return vec3(0.);
- float phase=az-clockTime*3.9/(r*sqrt(r))+seed;
+ float phase=az-clockTime*5.6/(r*sqrt(r))+seed;
  vec2 flow=vec2(cos(phase),sin(phase));
  float mist=grain2(flow*8.+vec2(r*1.5,seed));
  float band=grain2(vec2(r*6.2,seed)+flow*1.25+mist*.86);
  float coarse=grain2(vec2(r*2.1,5.)+flow*1.5);
  float fine=grain2(vec2(r*12.,seed)+flow*3.2+mist*1.3);
- float wisps=.15+1.04*band*band+.61*coarse+.41*fine+.33*mist;
+ float streak=bell((fine+.22*mist-.76)*9.)*smoothstep(.32,.77,coarse);
+ float arc=pow(max(0.,dot(flow,vec2(.8,.6))),6.)*bell((r-4.6)*1.16);
+ float wisps=.09+1.07*band*band+.57*coarse+.44*fine+.31*mist+.40*streak+.52*arc;
  float flux=smoothstep(3.,3.4,r)*(1.-smoothstep(8.,14.,r))*pow(3.8/r,1.65);
  float doppler=1./(1.+side*.79/sqrt(r));
  float energy=flux*wisps*doppler*doppler;
@@ -133,7 +135,7 @@ void main(){
  gl_FragColor=light(c,1.-outside);
 }`
 
-// Deep sky scenes are drawn once at a fixed resolution, then reused at map scale.
+// Map-scale scenes use cached frames. Only the selected nebula receives a clock.
 const spaceCommon =
   opticsCommon +
   `
@@ -193,6 +195,12 @@ void main(){
 export const nebulaShader =
   spaceCommon +
   `
+uniform vec3 diffuse;
+float pillar(vec2 p,float h,float width0) {
+  float y=min(p.y,h);
+  float spine=-.31*y+.009*sin(45.*y);
+  return length(p-vec2(spine,y))-width0*(1.-.56*y/h);
+}
 void main(){
  vec2 v=turn(angle)*q;
  vec2 p=v/vec2(1.,inclination);
@@ -204,27 +212,59 @@ void main(){
  float r=length(p);
  float d=r+.16*(gas-.5)+.14*(detail-.5);
  vec3 c;
- if(shape==1.){
-   // Planetary nebula with a hollow envelope and a hot central star.
+ if(shape==1. || shape==7.){
    float shell=bell((d-.62)*7.);
-   c=vec3(.13,.58,.86)*exp(-r*r*2.)*(.6+gas);
-   c+=vec3(.08,1.,.79)*bell((d-.5)*10.)*detail*2.4;
-   c+=vec3(1.,.29,.12)*(shell+bell((d-.71)*24.))*(gas+.3)*detail*2.9;
+   c=diffuse*exp(-r*r*2.)*(.6+gas);
+   c+=diffuse*bell((d-.5)*10.)*detail*2.4;
+   c+=tint*(shell+bell((d-.71)*24.))*(gas+.3)*detail*2.9;
+   if(shape==7.){
+     float eyes=length(vec2(abs(p.x)-.21,p.y)+.16*warp);
+     c*=1.-.84*bell(eyes*6.);
+   }
    c+=vec3(.65,.83,1.)*(3.*bell(r*95.)+.33*bell(r*20.));
  }else if(shape==2.){
    float fil=bell((detail-.55)*21.)*.8+bell((gas-.43)*27.);
-   c=vec3(.15,.54,.96)*bell(d*2.2)*(1.65+warp.x);
-   c+=vec3(1.,.36,.19)*fil*bell((d-.52)*3.8)*(.45+gas);
+   c=diffuse*bell(d*2.2)*(1.65+warp.x);
+   c+=tint*fil*bell((d-.52)*3.8)*(.45+gas);
    c+=vec3(.49,.82,1.)*fil*bell((r-.29)*9.)*.43;
+ }else if(shape==5.){
+   float lobes=length(vec2(abs(p.x)-.32,p.y*.77)+warp*.22);
+   c=diffuse*(.31*bell(r*1.6)+bell(lobes*3.)*2.2)*detail;
+   c+=tint*bell((lobes-.32+.2*(gas-.5))*17.)*gas*2.;
+   c+=diffuse*bell((d-.72)*12.)*.19;
  }else{
    float dust=smoothstep(.42,.68,gas-.2*warp.x);
    float lightness=exp(-2.8*d*d)*(.2+pow(2.*detail,2.));
-   c=mix(vec3(.31,.49,1.),vec3(1.,.23,.29),smoothstep(.17,.73,gas+p.y*.33))*lightness;
-   c+=vec3(1.,.71,.59)*bell(length(p+vec2(.08,.04)+warp*.43)*6.)*3.;
-   c*=1.-.89*dust*detail*1.57;
-   c+=vec3(.92,.42,.29)*bell((gas-.51)*25.)*bell(r*1.85)*.6;
+   float zone=smoothstep(.17,.73,gas+p.y*.33);
+   if(shape==3.)zone=smoothstep(.06,.51,gas-p.y*.27);
+   if(shape==4.)zone=smoothstep(-.45,-.08,p.y+warp.x*.62);
+   c=mix(diffuse,tint,zone)*lightness;
+   c+=mix(tint,vec3(1.),.48)*bell(length(p+vec2(.08,.04)+warp*.43)*6.)*2.7;
+   c*=1.-.83*dust*detail*1.49;
+   c+=tint*bell((gas-.51)*25.)*bell(r*1.85)*.65;
+   if(shape==3.){
+     // Dust columns with a narrow illuminated rim in the Eagle Nebula.
+     vec2 z=p+warp*.15+(detail-.5)*.09;
+     z.x+=.029*(grain2(p*73.+o)-.5);
+     float edge=min(pillar(z+vec2(.145,.23),.37,.065),
+                min(pillar(z+vec2(-.015,.22),.225,.054),pillar(z+vec2(-.134,.27),.155,.034)));
+     float strength=smoothstep(-.54,-.075,z.y+.18*warp.y);
+     c+=tint*bell((edge-.009)*81.)*detail*strength*1.5;
+     c*=1.-strength*(.85+.29*(gas-.5))*(1.-smoothstep(-.016,.006,edge));
+   }else if(shape==4.){
+     vec2 z=p+warp*.19-vec2(0.,.09);
+     float lane=abs(sin(1.5*atan(z.y,z.x)))*length(z);
+     c*=1.-.9*bell(lane*32.);
+   }else if(shape==6.){
+     vec2 centre=vec2(abs(p.x)-.19,p.y)+warp*.18;
+     c+=tint*bell(length(centre)*6.)*1.5;
+     c+=vec3(.84,.94,1.)*bell(length(centre)*58.)*3.;
+   }
  }
- c*=.80+.34*grain;
+ // Vary only the local illumination. Dust outlines and star positions stay fixed.
+ float phase=clockTime*.48+seed;
+ float shimmer=sin(phase+gas*16.+p.x*4.)+.55*sin(phase*.71+detail*12.+p.y*7.);
+ c*=(.80+.34*grain)*(1.+.085*shimmer);
  c+=vec3(.68,.82,1.)*(1.4*stars(q+o,71.,.92)+.59*stars(q-o,148.,.85));
  gl_FragColor=light(expose(c)*(1.-smoothstep(.67,.99,r)),0.);
 }`

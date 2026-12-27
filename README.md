@@ -4,7 +4,7 @@
 
 Travel from a rotating Earth to the cosmic microwave background in 11 stops. Follow a moon, search for a star by its HIP number or compare a pair of worlds with the 3D ruler. Switch between English and Russian at any time.
 
-**0.18.0 · Release candidate** · [Release notes](CHANGELOG.md) · [Static hosting](DEPLOYMENT.md) · [Data and credits](SOURCES.md)
+**0.19.0 · Release candidate** · [Release notes](CHANGELOG.md) · [Static hosting](DEPLOYMENT.md) · [Data and credits](SOURCES.md)
 
 ## Run locally
 
@@ -34,6 +34,8 @@ Open `dist/Beyond-Space.html` directly for a portable copy with maps, catalogue 
 
 - Scroll or scrub the timeline to change scale. On the map, Space toggles the 105-second journey.
 - Click an object or its label to visit. In a close-up, wheel out to reveal moons. The lower left title opens the current information panel. Click the Galilean moons entry on Jupiter to fit the system.
+- Open Earth at the start and zoom out to continue on the timeline. Open a card photograph to see it at full size. Click or press Escape to return to the same card. Sky surveys need a connection.
+- Compare `#messier-16`, `#messier-20`, `#messier-27` and `#messier-78` for different cloud shapes and palettes. Try `#sgr` for the accretion disk. Reduced motion freezes these effects.
 - Backspace or Delete returns one level. Home restores the main journey. Esc dismisses the active overlay. C toggles cinema mode.
 - Select the ruler, then two catalogue objects. The measurement uses their 3D positions. The orbit icon toggles the hypothetical Oort Cloud. Sound starts muted.
 - On a touch screen, swipe up to zoom out, pinch for fine control and drag the card handle to expand or close it.

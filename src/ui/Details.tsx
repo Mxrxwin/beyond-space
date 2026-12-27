@@ -1,3 +1,4 @@
+import { Photograph } from './Photograph.js'
 import { description } from '../data/descriptions.js'
 import type { Body, Catalog, TextPair, Language } from '../atlas/types.js'
 import { temperatures, type Temperature } from '../data/temperatures.js'
@@ -131,7 +132,7 @@ export function estimatedAge(id: string, l: Language) {
   if (id === 'alpha-centauri-a' || id === 'alpha-centauri-b')
     return l ? '5,3 ± 0,3 млрд лет' : '5.3 ± 0.3 billion yr'
 }
-export function surveyImage(o: Body) {
+export function surveyImage(o: Body, large = false) {
   if (
     !Number.isFinite(o.ra) ||
     !Number.isFinite(o.dec) ||
@@ -149,7 +150,9 @@ export function surveyImage(o: Body) {
     o.type === 'star' ? Math.min(6, Math.max(0.35, 4 * 10 ** (-0.19 * (o.mag ?? 2)))) : 0.16
   const fov = Math.max(minField, Math.min(10, extent * 2.1)).toFixed(3)
   return (
-    'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor&width=640&height=400&projection=TAN&coordsys=icrs&ra=' +
+    'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor' +
+    (large ? '&width=1600&height=1000' : '&width=640&height=400') +
+    '&projection=TAN&coordsys=icrs&ra=' +
     o.ra +
     '&dec=' +
     o.dec +
@@ -269,12 +272,6 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
       row('Distance range', 'Диапазон расстояний', length(o.low * LY, l) + ' – ' + length(o.high * LY, l))
     else if (o.type === 'quasar') row('Comoving distance', 'Сопутствующее расстояние', length(dist, l))
     else row('From Earth', 'От Земли', length(dist, l))
-    if (dist < 1e8 * LY)
-      row(
-        'Light travel time',
-        'Свет в пути',
-        (o.high != null && o.low != null && o.high > o.low ? '≈ ' : '') + travel(dist, l),
-      )
   }
   if (o.extra) {
     const numeric = l ? o.extra.replace('.', ',') : o.extra
@@ -403,27 +400,21 @@ export function Details({ o, db, l, hyp, visit }: DetailProps) {
         </button>
       )}
       {source && (
-        <figure>
-          <img
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            alt={name}
-            src={source}
-            onError={(e) => {
-              if (e.currentTarget.parentElement) e.currentTarget.parentElement.hidden = true
-            }}
-          />
-          <figcaption>
-            {eht
+        <Photograph
+          src={source}
+          large={source === cutout ? (surveyImage(o, true) ?? undefined) : undefined}
+          name={name}
+          lang={l}
+          credit={
+            eht
               ? tr('Radio image · EHT Collaboration / ESO', 'Радиоизображение · EHT Collaboration / ESO')
               : cutout
                 ? tr('Sky field · DSS2 / STScI · CDS', 'Участок неба · DSS2 / STScI · CDS')
                 : img
                   ? 'NASA · ' + img
-                  : 'ESA / Planck Collaboration · CC BY-SA 3.0 IGO'}
-          </figcaption>
-        </figure>
+                  : 'ESA / Planck Collaboration · CC BY-SA 3.0 IGO'
+          }
+        />
       )}
       <p>{description(o, l)}</p>
       <dl>

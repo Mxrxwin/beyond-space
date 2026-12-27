@@ -221,6 +221,13 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
       return
     }
     play(false)
+    // The opening journey is already centred on Earth. Inspecting it
+    // must not create a second, bounded zoom track or a redundant Back.
+    if (id === 'earth' && !focus && p < 0.025) {
+      goal = p
+      show(id)
+      return
+    }
     if (id === 'solar' && focus && infoOnly) {
       show(id)
       return
@@ -299,7 +306,18 @@ export function createJourney(db: Catalog, view: ReturnType<typeof renderer>) {
           : focus === 'earth'
             ? 80
             : 32
-      zoomTarget = clamp(zoomTarget * (ratio ?? Math.exp(delta * (stellar ? 54 : 27))), min, max)
+      const next = zoomTarget * (ratio ?? Math.exp(delta * (stellar ? 54 : 27)))
+      if (focus === 'earth' && next > max) {
+        // A return to Earth from another object keeps its history until
+        // zooming past the Moon. Carry the current scale and any overshoot.
+        const current = progressAtSpan(native * zoom)
+        home()
+        flight = null
+        p = current
+        goal = progressAtSpan(native * next)
+        return
+      }
+      zoomTarget = clamp(next, min, max)
     } else goal = ratio ? progressAtSpan(camera(goal).span * ratio) : clamp(goal + delta)
   }
 

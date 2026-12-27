@@ -1,3 +1,4 @@
+import { nebulae } from './nebulae.js'
 import type { Morphology } from '../atlas/types.js'
 import { lensExtent, shadowRatio } from './optics.js'
 // Seeded particles are illustration layers, never catalogue entries.
@@ -266,22 +267,34 @@ export function singularity(
     glow(g, 0, 0, r, color)
   } else {
     g.drawImage(diskTexture(color), -r, -r / 2, 2 * r, r)
-    const a = time * 0.55
     g.scale(1, 0.17)
-    glow(g, Math.cos(a) * r * 0.46, Math.sin(a) * r * 0.46, r * 0.24, '#fff1cc', 0.27)
+    for (let i = 0; i < 4; i++) {
+      const radius = r * (0.34 + i * 0.072)
+      const a = (time * 0.86) / (1 + i * 0.31) + i * 2.4
+      glow(
+        g,
+        Math.cos(a) * radius,
+        Math.sin(a) * radius,
+        r * (0.18 - i * 0.018),
+        '#fff1cc',
+        0.36 - i * 0.045,
+      )
+    }
   }
   g.restore()
 }
 
-// One cached illustration per morphology. Position, angular size and distance
+// Cache thumbnails by morphology and nebula palette. Position, angular size and distance
 // come from the individual record. This is not the photograph in the drawer.
 const thumbnails = new Map<string, HTMLCanvasElement>()
-export function deepField(morph: Morphology) {
-  if (thumbnails.has(morph)) return thumbnails.get(morph)!
+export function deepField(morph: Morphology, id = '') {
+  const palette = nebulae[id]
+  const key = palette ? id : morph
+  if (thumbnails.has(key)) return thumbnails.get(key)!
   const c = document.createElement('canvas')
   c.width = c.height = 640
   const g = c.getContext('2d')!,
-    rng = random(319 + morph.charCodeAt(0))
+    rng = random(319 + (palette?.seed ?? morph.charCodeAt(0)))
   const noise = () => rng() + rng() + rng() - 1.5
   g.translate(320, 320)
   g.globalCompositeOperation = 'lighter'
@@ -291,7 +304,14 @@ export function deepField(morph: Morphology) {
     for (let i = 0; i < 1500; i++) {
       const a = rng() * Math.PI * 2,
         r = 173 + noise() * 68
-      glow(g, Math.cos(a) * r, Math.sin(a) * r, 17 + rng() * 14, r > 190 ? '#f15857' : '#36d7b5', 0.13)
+      glow(
+        g,
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        17 + rng() * 14,
+        r > 190 ? (palette?.bright ?? '#f15857') : (palette?.diffuse ?? '#36d7b5'),
+        0.13,
+      )
     }
     glow(g, 0, 0, 7, '#ebffff')
   } else {
@@ -315,8 +335,8 @@ export function deepField(morph: Morphology) {
         y = Math.sin(theta) * u * 285 + noise() * 16
       const color = nebula
         ? x + y > 20
-          ? '#ff8092'
-          : '#6a94ef'
+          ? (palette?.bright ?? '#ff8092')
+          : (palette?.diffuse ?? '#6a94ef')
         : central || (!cluster && u < 0.3)
           ? '#ffddac'
           : '#a3ccff'
@@ -327,6 +347,38 @@ export function deepField(morph: Morphology) {
       g.fillRect(x, y, size, size)
     }
   }
-  thumbnails.set(morph, c)
+  if (thumbnails.size >= 12) thumbnails.delete(thumbnails.keys().next().value!)
+  thumbnails.set(key, c)
   return c
+}
+
+// Decorative light only. No changes to catalogue positions or picking.
+export function fieldLight(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  seed: number,
+  time: number,
+  cloud?: string,
+) {
+  const rng = random(3247 + seed * 193)
+  g.save()
+  g.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < (cloud ? 8 : 28); i++) {
+    const angle = rng() * Math.PI * 2
+    const rho = r * (cloud ? 0.48 : 0.81) * Math.sqrt(rng())
+    const u = x + rho * Math.cos(angle),
+      v = y + rho * Math.sin(angle)
+    const phase = rng() * 6.28 + time * (0.32 + rng() * 0.66)
+    const flux = 0.76 + 0.24 * Math.sin(phase)
+    if (cloud) glow(g, u, v, r * 0.33, cloud, 0.16 * flux)
+    else {
+      const color = i % 5 ? '#c0ddff' : '#ffebc5'
+      const size = Math.min(2, r * 0.004) * (0.44 + 0.56 * rng())
+      glow(g, u, v, size * 5, color, 0.39 * flux)
+      glow(g, u, v, size * 1.35, color, flux)
+    }
+  }
+  g.restore()
 }

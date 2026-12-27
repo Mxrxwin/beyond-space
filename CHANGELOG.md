@@ -1,5 +1,13 @@
 # BEYOND° release notes
 
+## 0.19.0 · Map transitions and object views
+
+- Inner and outer planets blend into their system markers according to projected orbit size. The Milky Way and Andromeda remain separate until their centres are less than 86 CSS pixels apart. The Local Group takes over gradually down to 26 pixels.
+- Labels retain a valid side of the marker through small zoom changes. A necessary switch fades through zero opacity. The marker centre remains selectable when a neighbouring label gets close.
+- The opening Earth card stays on the main journey. Zooming out continues past the Moon. Opening Earth from another object keeps Back available until zooming out of the Earth–Moon view.
+- Object cards keep distance. The ruler still shows one-way light time. Photos open in an animated full-window viewer with attribution, keyboard dismissal and reduced-motion support.
+- Twelve nebulae have individual palettes. Close views show local changes in brightness and more structure in the accretion disk. A few decorative stars vary in intensity within star clusters. Catalogue positions remain fixed relative to the cluster.
+
 ## 0.18.0 · Release candidate
 
 - Copy link in the hosted atlas now creates a static preview for each of 252 primary destinations in English and Russian. Existing hash links still work. The tab title follows the selected object and language.

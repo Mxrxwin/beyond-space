@@ -415,7 +415,12 @@ function connect(journey: Journey, update: (state: Snapshot) => void) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (document.getElementById('atlas-search') || e.isComposing || e.defaultPrevented) return
+      if (
+        document.querySelector('#atlas-search, #photo-view[open]') ||
+        e.isComposing ||
+        e.defaultPrevented
+      )
+        return
       if (e.repeat && (e.key === 'Escape' || e.code === 'KeyC')) return
       if (
         !e.ctrlKey &&

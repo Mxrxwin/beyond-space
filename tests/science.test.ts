@@ -113,3 +113,16 @@ test('all core cards render in both languages with finite quantities and valid s
     }
   }
 })
+
+test('distance cards omit duplicate travel time and offer accessible photo controls', () => {
+  for (const id of ['moon', 'sgr', 'messier-16', 'sirius']) {
+    assert.doesNotMatch(card(id, 0), /Light travel time/)
+    assert.doesNotMatch(card(id, 1), /Свет в пути/)
+    assert.match(card(id, 0), /From Earth|Distance range/)
+  }
+  for (const id of ['jupiter', 'sgr', 'messier-16', 'cmb']) {
+    assert.match(card(id, 0), /aria-haspopup="dialog" aria-label="Enlarge photo/)
+    assert.match(card(id, 1), /aria-label="Закрыть фото"/)
+    assert.match(card(id, 0), /<dialog id="photo-view"/)
+  }
+})

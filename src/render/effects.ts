@@ -1,3 +1,4 @@
+import { nebulae } from './nebulae.js'
 import type { Body } from '../atlas/types.js'
 import { noiseTable, lensTable, lensWidth, lensHeight } from './optics.js'
 import {
@@ -13,6 +14,7 @@ interface Appearance {
   mode: 'star' | 'disk' | 'web' | 'nebula' | 'galaxy'
   seed?: number
   tint?: number[]
+  diffuse?: number[]
   inclination?: number
   angle?: number
   shape?: number
@@ -28,11 +30,6 @@ const galaxyViews: Presets = {
   m87: [0, 0.88, -0.33, 6],
   lmc: [0.5, 0.71, -0.47, 3],
   smc: [0.5, 0.53, 0.61, 13],
-}
-const clouds: Presets = {
-  orion: [0, 0.86, 0.2, 42],
-  crab: [2, 0.76, 0.36, 1],
-  'messier-57': [1, 0.8, -0.41, 57],
 }
 const diskViews: Presets = {
   sgr: [0.18, 0.19],
@@ -53,7 +50,19 @@ export function appearance(o: Body): Appearance | undefined {
   let seed = 0
   for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) % 997
   seed /= 13
-  const tint = [1, 3, 5].map((i) => parseInt(o.color.slice(i, i + 2), 16) / 255)
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const tint = rgb(o.color)
+  const cloud = nebulae[id]
+  if (cloud)
+    return {
+      mode: 'nebula',
+      shape: cloud.shape,
+      inclination: cloud.tilt,
+      angle: cloud.angle,
+      seed: cloud.seed,
+      tint: rgb(cloud.bright),
+      diffuse: rgb(cloud.diffuse),
+    }
   if (o.type === 'star') return { mode: 'star', seed, tint }
   if (o.type === 'black' || o.type === 'quasar') {
     const [inclination, angle] = diskViews[id] || [0.2, 0.1]
@@ -68,17 +77,14 @@ export function appearance(o: Body): Appearance | undefined {
     }
   }
   if (id === 'web') return { mode: 'web' }
-  if (o.type === 'galaxy' || o.type === 'nebula') {
+  if (o.type === 'galaxy') {
     const shape =
-      o.type === 'nebula'
-        ? Number(o.morph === 'planetary')
-        : (({ elliptical: 0, lenticular: 0, starburst: 0.5 } as Record<string, number>)[o.morph ?? ''] ??
-          2)
+      ({ elliptical: 0, lenticular: 0, starburst: 0.5 } as Record<string, number>)[o.morph ?? ''] ?? 2
     const tilt =
       ({ lenticular: 0.28, starburst: 0.35, elliptical: 0.78 } as Record<string, number>)[
         o.morph ?? ''
       ] ?? 0.54 + 0.4 * (seed % 1)
-    const vals = galaxyViews[id] || clouds[id] || [shape, tilt, seed, seed]
+    const vals = galaxyViews[id] || [shape, tilt, seed, seed]
     return { mode: o.type, shape: vals[0], inclination: vals[1], angle: vals[2], seed: vals[3] }
   }
 }
@@ -110,6 +116,7 @@ function link(gl: WebGLRenderingContext, source: string) {
     'clockTime',
     'seed',
     'tint',
+    'diffuse',
     'inclination',
     'angle',
     'shape',
@@ -167,6 +174,7 @@ function pipeline(canvas: HTMLCanvasElement) {
     gl.uniform1f(u.width, size)
     gl.uniform1f(u.clockTime, time)
     if (params.tint) gl.uniform3fv(u.tint, params.tint)
+    if (params.diffuse) gl.uniform3fv(u.diffuse, params.diffuse)
     for (const key of ['seed', 'inclination', 'angle', 'shape', 'quasar'] as const)
       if (params[key] != null) gl.uniform1f(u[key], params[key])
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
@@ -189,8 +197,9 @@ export function createEffects() {
   surface.addEventListener('webglcontextrestored', () => {
     draw = undefined
   })
-  return (o: Body, diameter: number, time: number) => {
-    if (staticFrames.has(o.id)) {
+  return (o: Body, diameter: number, time: number, animateCloud = false) => {
+    const cloud = o.type === 'nebula' && animateCloud
+    if (!cloud && staticFrames.has(o.id)) {
       const cached = staticFrames.get(o.id)!
       staticFrames.delete(o.id)
       staticFrames.set(o.id, cached)
@@ -201,15 +210,17 @@ export function createEffects() {
     if (!params) return
     if (draw === undefined) draw = pipeline(surface)
     if (!draw) return
-    const live = params.mode === 'star' || params.mode === 'disk'
-    const size = live
-      ? Math.min(896, Math.max(128, Math.ceil(diameter / 128) * 128))
-      : params.mode === 'web'
-        ? 1024
-        : 768
-    const tick = live ? Math.floor(time * 30) : 0
+    const live = cloud || params.mode === 'star' || params.mode === 'disk'
+    const size =
+      live && !cloud
+        ? Math.min(896, Math.max(128, Math.ceil(diameter / 128) * 128))
+        : params.mode === 'web'
+          ? 1024
+          : 768
+    const fps = cloud ? 15 : 30
+    const tick = live ? Math.floor(time * fps) : -1
     if (last?.id === o.id && last.size === size && last.tick === tick) return surface
-    const result = draw(params, size, tick / 30)
+    const result = draw(params, size, live ? tick / fps : 0)
     if (!result) return
     last = { id: o.id, size, tick }
     if (live) return surface

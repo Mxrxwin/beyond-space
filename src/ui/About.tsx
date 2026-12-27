@@ -3,7 +3,7 @@ export function About({ lang }: { lang: Language }) {
   const tr = (a: string, b: string) => (lang ? b : a)
   return (
     <>
-      <div className="eyebrow">Beyond Space · 18</div>
+      <div className="eyebrow">Beyond Space · 19</div>
       <h1 id="card-title">BEYOND°</h1>
       <p>
         {tr(
@@ -67,8 +67,8 @@ export function About({ lang }: { lang: Language }) {
       <h3>{tr('Model limits', 'Границы модели')}</h3>
       <p>
         {tr(
-          'The catalogue is selective. Small dots mark positions. Moon orbits are approximate. Lighting, background stars, galaxy shapes, filaments, exoplanet phases and the surfaces of exoplanets, dwarf planets and moons other than our Moon are illustrations.',
-          'В атлас вошла часть известных объектов. Точки обозначают их положение. Орбиты спутников приближённые. Освещение, фоновые звёзды, форма галактик, нити, фазы экзопланет и поверхности экзопланет, карликовых планет и спутников, кроме Луны, показаны условно.',
+          'The catalogue is selective. Small dots mark positions. Moon orbits are approximate. Lighting, nebula colours and motion, background stars, galaxy shapes, filaments, exoplanet phases and the surfaces of exoplanets, dwarf planets and moons other than our Moon are illustrations.',
+          'В атлас вошла часть известных объектов. Точки обозначают их положение. Орбиты спутников приближённые. Освещение, цвета и движение туманностей, фоновые звёзды, форма галактик, нити, фазы экзопланет и поверхности экзопланет, карликовых планет и спутников, кроме Луны, показаны условно.',
         )}
       </p>
       <h3>{tr('Sources and credits', 'Источники и авторы')}</h3>

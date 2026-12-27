@@ -14,6 +14,7 @@ const db = catalog(new Date('2026-12-19T00:00:00Z'))
 function instrument(gl: object | null = null, width = 1440, height = 900, lang: 0 | 1 = 0) {
   const stats = {
     labels: new Map<string, Point>(),
+    alpha: new Map<string, number>(),
     lines: 0,
     clears: 0,
     rescalings: 0,
@@ -39,7 +40,10 @@ function instrument(gl: object | null = null, width = 1440, height = 900, lang: 
       },
       createLinearGradient: () => ({ addColorStop: noop }),
       createRadialGradient: () => ({ addColorStop: noop }),
-      fillText: (s: string, x: number, y: number) => stats.labels.set(s, [x, y]),
+      fillText: (s: string, x: number, y: number) => {
+        stats.labels.set(s, [x, y])
+        stats.alpha.set(s, brush.globalAlpha)
+      },
       clearRect() {
         stats.clears++
       },
@@ -464,4 +468,75 @@ test('resize bursts rebuild the three layers once, preserving CSS hit coordinate
   assert.equal(view.hit(x + 1, y - 4), 'sirius')
   view.paint(state)
   assert.equal(stats.rescalings, started + 3)
+})
+
+test('the inner planets and the local galaxies remain separate across the former cutoffs', () => {
+  const { view, stats } = instrument(null, 2048, 1044)
+  const frame = { ...wideMap(), origin: db.earth.pos }
+  function chart(span: number) {
+    stats.labels.clear()
+    frame.span = span
+    view.paint(frame)
+    return new Set(stats.labels.keys())
+  }
+  for (const au of [11.9, 12, 12.1, 20]) {
+    const names = chart(au * AU)
+    for (const name of ['Sun', 'Earth', 'Mercury', 'Venus', 'Mars']) assert.ok(names.has(name), name)
+    assert.ok(!names.has('Inner planets'))
+  }
+  assert.ok(chart(100 * AU).has('Inner planets'))
+  assert.ok(chart(390 * AU).has('Neptune'))
+  const neptune = project(db.neptune.pos, frame.origin, 1044 / frame.span, 1024, 1044 * 0.477)
+  assert.equal(view.hit(...neptune), 'neptune')
+  assert.ok(chart(2400 * AU).has('The Solar System'))
+  const gap = Math.hypot(...project(db.andromeda.pos, db.milky.pos, 1044, 0, 0))
+  for (const separation of [200, 140, 90]) {
+    const labels = chart(gap / separation)
+    assert.ok(labels.has(db.andromeda.names[0]))
+    assert.ok(labels.has(db.milky.names[0]))
+    assert.ok(!labels.has(db.local.names[0]))
+  }
+  const far = chart(gap / 24)
+  assert.ok(far.has(db.local.names[0]))
+  assert.ok(!far.has(db.andromeda.names[0]))
+  assert.ok(!far.has(db.milky.names[0]))
+})
+
+test('Uranus and Pluto only change sides while faded on a slow zoom', () => {
+  const { view, stats } = instrument(null, 2048, 1044)
+  const frame = { ...wideMap(), origin: db.earth.pos }
+  const previous = new Map<string, Point>()
+  for (let i = 0; i < 350; i++) {
+    frame.span = AU * 34 * 1.008 ** i
+    frame.time = i / 60
+    stats.labels.clear()
+    view.paint(frame)
+    for (const id of ['uranus', 'pluto']) {
+      const name = db[id].names[0]
+      const label = stats.labels.get(name)
+      if (!label) {
+        previous.delete(id)
+        continue
+      }
+      const [x, y] = project(db[id].pos, frame.origin, 1044 / frame.span, 1024, 1044 * 0.477)
+      const delta: Point = [label[0] - x, label[1] - y]
+      const old = previous.get(id)
+      if (old && Math.hypot(delta[0] - old[0], delta[1] - old[1]) > 4)
+        assert.equal(stats.alpha.get(name), 0, id)
+      previous.set(id, delta)
+    }
+  }
+  assert.ok(stats.alpha.has('Uranus') && stats.alpha.has('Pluto'))
+})
+
+test('close nebulae and star clusters animate only with motion enabled', () => {
+  for (const id of ['messier-16', 'messier-13']) {
+    const { draw, stats } = instrument()
+    draw(db[id], 0)
+    draw(db[id], 1)
+    assert.equal(stats.clears, 2)
+    draw(db[id], 2, undefined, undefined, true)
+    draw(db[id], 3, undefined, undefined, true)
+    assert.equal(stats.clears, 3)
+  }
 })

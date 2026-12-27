@@ -120,4 +120,23 @@ test('effects initialise on demand, reuse stills, throttle live frames and recov
   events.webglcontextrestored()
   assert.ok(effects(db.sun, 800, 3))
   assert.equal(contexts, 2)
+  const count = frames
+  effects(db.orion, 450, 0, true)
+  effects(db.orion, 450, 0.04, true)
+  assert.equal(frames, count + 1)
+  effects(db.orion, 450, 0.12, true)
+  assert.equal(frames, count + 2)
+  assert.equal(first, effects(db.orion, 450, 1))
+})
+
+test('each nebula has an individual palette and the Eagle uses warm gold and blue-green gas', () => {
+  const clouds = Object.values(db)
+    .filter((o) => o.type === 'nebula')
+    .map((o) => appearance(o)!)
+  assert.equal(new Set(clouds.map((o) => JSON.stringify([o.tint, o.diffuse]))).size, clouds.length)
+  const eagle = appearance(db['messier-16'])!
+  const [r, g, b] = eagle.tint!
+  assert.ok(r > g && g > 0.6 && b < 0.25)
+  assert.ok(eagle.diffuse![2] > eagle.diffuse![0])
+  assert.notEqual(eagle.shape, appearance(db['messier-20'])!.shape)
 })
