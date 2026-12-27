@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="Travel from Earth to the cosmic microwave background. Explore planets, stars and galaxies, follow orbits and measure distances in English or Russian."
+    />
     <title>BEYOND° — Interactive Atlas of the Universe</title>
     <link
       rel="icon"
@@ -15,7 +19,12 @@
     <canvas id="sky" aria-hidden="true"></canvas>
     <canvas id="stardust" aria-hidden="true"></canvas>
     <canvas id="world" aria-label="3D atlas"></canvas>
-    <div id="root"></div>
+    <div id="root">
+      <noscript
+        >Enable JavaScript to explore BEYOND°.
+        <span lang="ru">Чтобы открыть атлас BEYOND°, включи JavaScript.</span></noscript
+      >
+    </div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

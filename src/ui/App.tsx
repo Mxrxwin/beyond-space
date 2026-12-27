@@ -1,5 +1,6 @@
 import { OrbitClock } from './OrbitClock.js'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { destinationLink, pageTitle } from '../atlas/links.js'
 import { types } from '../atlas/catalog.js'
 import { stops, clamp } from '../atlas/camera.js'
 import { controlKey } from './keyboard.js'
@@ -276,18 +277,25 @@ function Drawer({ state, journey }: Props) {
   const article = useRef<HTMLElement>(null)
   const tr = (a: string, b: string) => (lang ? b : a)
   async function copy() {
+    if (!panel) return
+    const link = destinationLink(
+      location.href,
+      panel,
+      lang,
+      !!document.querySelector('meta[property="og:url"]'),
+    )
     try {
-      await navigator.clipboard.writeText(location.href)
+      await navigator.clipboard.writeText(link)
       setCopied(true)
     } catch {
-      window.prompt(tr('Copy link', 'Ссылка'), location.href)
+      window.prompt(tr('Copy link', 'Ссылка'), link)
     }
   }
   useLayoutEffect(() => {
     article.current!.scrollTop = 0
     setExpanded(panel === 'about')
-    setCopied(false)
   }, [panel])
+  useLayoutEffect(() => setCopied(false), [panel, lang])
   return (
     <aside
       id="drawer"
@@ -532,6 +540,13 @@ export function App({ journey }: { journey: Journey }) {
     document.body.classList.toggle('open', !!state.panel)
     document.body.classList.toggle('film', state.film)
   }, [state.lang, state.panel, state.film])
+  useLayoutEffect(() => {
+    const { panel, focus, lang, db } = state
+    document.title =
+      panel === 'about'
+        ? (lang ? 'Об атласе' : 'About the atlas') + ' · BEYOND°'
+        : pageTitle(lang, db[panel || focus || ''])
+  }, [state.lang, state.panel, state.focus, state.db])
   usePanelFocus(state)
   return (
     <>

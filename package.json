@@ -1,18 +1,20 @@
 {
   "name": "beyond-space",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "npm run check && vite build && node --experimental-strip-types scripts/portable.ts",
+    "build": "tsc --noEmit false --outDir .test-build && vite build && node .test-build/scripts/portable.js && node .test-build/scripts/site.js",
     "check": "tsc --noEmit",
     "test": "tsc --noEmit false --outDir .test-build && node --test .test-build/tests/*.test.js",
     "bench": "tsc --noEmit false --outDir .test-build && node .test-build/scripts/bench.js",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "preview": "vite preview --host 127.0.0.1 --port 4174 --strictPort",
+    "verify": "npm run lint && npm run format:check && npm test && npm run build"
   },
   "engines": {
     "node": ">=22.13"
